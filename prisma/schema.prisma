@@ -1,0 +1,124 @@
+// Personal Finance Hub — schema
+// Etapa 1 (Fundação): identidade, sessões, segurança e configurações.
+// Os módulos financeiros entram em migrations próprias nas etapas seguintes.
+//
+// Convenções:
+// - Valores monetários: Decimal(19, 4). Quantidades e preços unitários: Decimal(28, 10).
+// - Toda tabela de dados do usuário tem userId (validação de propriedade no repositório).
+// - DataSource separa a origem do dado (MANUAL, API, IMPORT).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum DataSource {
+  MANUAL
+  API
+  IMPORT
+}
+
+enum ThemePreference {
+  SYSTEM
+  LIGHT
+  DARK
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  passwordHash String
+  // Incrementado a cada troca de senha; sessões antigas ficam inválidas.
+  passwordVersion Int   @default(1)
+
+  // TOTP (2FA opcional). O segredo fica criptografado (AES-256-GCM).
+  totpSecretEnc  String?
+  totpEnabledAt  DateTime?
+  // Último passo TOTP aceito (impede reutilizar o mesmo código)
+  totpLastStep   Int?
+  recoveryCodes  RecoveryCode[]
+
+  failedLoginCount Int       @default(0)
+  lockedUntil      DateTime?
+  lastLoginAt      DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sessions  Session[]
+  auditLogs AuditLog[]
+  settings  UserSettings?
+}
+
+model Session {
+  // id = SHA-256 (hex) do token entregue no cookie. O token em si nunca é gravado.
+  id              String   @id
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  passwordVersion Int
+  // true enquanto aguarda o código TOTP (login em duas etapas)
+  pendingTotp     Boolean  @default(false)
+  userAgent       String?
+  ipHash          String?
+  createdAt       DateTime @default(now())
+  lastUsedAt      DateTime @default(now())
+  expiresAt       DateTime // expiração absoluta
+  idleExpiresAt   DateTime // expiração por inatividade
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model RecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model UserSettings {
+  userId        String          @id
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  baseCurrency  String          @default("BRL") @db.Char(3)
+  theme         ThemePreference @default(SYSTEM)
+  hideValues    Boolean         @default(false)
+  // Minutos após os quais uma cotação é marcada como desatualizada.
+  quoteStaleMinutesEquity Int   @default(30)
+  quoteStaleMinutesFund   Int   @default(4320)
+  updatedAt     DateTime        @updatedAt
+}
+
+// Auditoria: registra AÇÕES, nunca valores financeiros.
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String   // ex.: auth.login.success, auth.password.change
+  entity    String?
+  entityId  String?
+  ipHash    String?
+  metadata  Json?    // somente dados não sensíveis
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+}
+
+// Rate limiting em Postgres (janela fixa por chave), sem dependência de Redis.
+model RateLimitBucket {
+  key         String   @id
+  count       Int
+  windowStart DateTime
+  expiresAt   DateTime
+
+  @@index([expiresAt])
+}

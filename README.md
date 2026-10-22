@@ -1,36 +1,81 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Personal Finance Hub
 
-## Getting Started
+Gestão financeira e patrimonial pessoal: contas, investimentos (Brasil e exterior), cartões, dívidas e patrimônio líquido. Uso por um único titular, cadastro manual, arquitetura pronta para integrações futuras.
 
-First, run the development server:
+Arquitetura completa: [`docs/architecture.md`](docs/architecture.md) · Segurança: [`docs/security.md`](docs/security.md)
+
+## Estado atual
+
+| Etapa | Conteúdo | Status |
+|---|---|---|
+| 1. Fundação | Stack, banco, autenticação, layout, migrations, Docker | ✅ concluída |
+| 2. Contas e movimentações | Instituições, contas, lançamentos, categorias, transferências | próxima |
+| 3. Investimentos | Ativos, operações, preço médio, cotações, proventos | — |
+| 4. Cartões e dívidas | Faturas, parcelamentos, amortizações | — |
+| 5. Dashboard | Patrimônio, gráficos, benchmarks, alertas | — |
+| 6. Produção | Backups criptografados, E2E, hospedagem | — |
+
+## Requisitos
+
+- Node.js 20.11+ (recomendado 22) e pnpm (`corepack enable`)
+- Docker Desktop (para o Postgres) — ou um PostgreSQL 16 local
+
+## Rodar em desenvolvimento
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install                       # também gera o Prisma Client
+cp .env.example .env               # preencha SESSION_SECRET, ENCRYPTION_KEY, ALLOWED_USER_EMAIL e a senha do banco
+docker compose -f docker-compose.dev.yml up -d   # Postgres em 127.0.0.1:5432 (+ banco pfh_test)
+pnpm db:deploy                     # aplica as migrations
+pnpm user:create                   # cria o único usuário (pede a senha sem exibir)
+pnpm dev                           # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Gerar os segredos:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"   # SESSION_SECRET
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"      # ENCRYPTION_KEY
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Esqueceu a senha? `pnpm user:create --reset-password` (encerra todas as sessões).
 
-## Learn More
+## Testes
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+pnpm test              # unitários + integração (usa o banco pfh_test)
+pnpm test:unit
+pnpm typecheck && pnpm lint
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Os testes de integração usam `TEST_DATABASE_URL` (padrão `postgresql://pfh:devpass@localhost:5432/pfh_test`) e **apagam os dados desse banco**. Nunca aponte para o banco real. Antes da primeira execução: `DATABASE_URL=<url do pfh_test> pnpm db:deploy`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Rodar tudo em Docker
 
-## Deploy on Vercel
+```bash
+docker compose up -d --build
+docker compose exec app npx tsx scripts/create-user.ts
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+O app fica em `127.0.0.1:3000` (não exposto à rede). Para acessar de fora, coloque um proxy HTTPS na frente e use `APP_URL=https://...` — isso ativa cookies `__Host-` com `Secure`. Backups diários vão para `./backups`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Estrutura
+
+```
+src/
+  app/            rotas (apenas composição de UI)
+  modules/<dom>/  domain (regras puras) · repository (Prisma) · service · actions · ui
+  integrations/   provedores externos atrás de interfaces
+  components/     UI compartilhada
+  lib/            dinheiro, env, crypto, logs, rate limit
+prisma/           schema, migrations versionadas, seed (só dados [DEMO])
+tests/            unit · integration
+docker/           Dockerfile, backup
+```
+
+## Regras do projeto
+
+- Dinheiro sempre em `Decimal` (banco e `decimal.js`), nunca `number`.
+- Nenhuma cotação, provento ou benchmark inventado: sem fonte, a tela diz que não há fonte.
+- Seeds e exemplos somente com dados fictícios marcados `[DEMO]`.
+- Logs e auditoria não registram valores financeiros.

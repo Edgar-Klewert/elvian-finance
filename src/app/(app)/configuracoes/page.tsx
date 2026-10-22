@@ -1,0 +1,44 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ShieldCheck, Tags, Plug, Database } from "lucide-react";
+import { PageHeader } from "@/components/layout/page-header";
+
+export const metadata: Metadata = { title: "Configurações" };
+
+const SECTIONS = [
+  { href: "/configuracoes/seguranca", icon: ShieldCheck, title: "Segurança", body: "Senha, verificação em duas etapas e sessões ativas.", ready: true },
+  { href: "#", icon: Tags, title: "Categorias", body: "Categorias e subcategorias de receitas e despesas.", ready: false, stage: "Etapa 2" },
+  { href: "#", icon: Plug, title: "Fontes de dados", body: "Provedores de cotações, câmbio e benchmarks.", ready: false, stage: "Etapa 3" },
+  { href: "#", icon: Database, title: "Importação e backup", body: "CSV, Excel e exportação JSON.", ready: false, stage: "Etapa 2" },
+];
+
+export default function SettingsPage() {
+  return (
+    <>
+      <PageHeader title="Configurações" />
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {SECTIONS.map(({ href, icon: Icon, title, body, ready, stage }) => {
+          const inner = (
+            <>
+              <Icon className="size-5 text-brass" aria-hidden />
+              <div>
+                <p className="font-medium">{title}</p>
+                <p className="text-sm text-muted">{body}</p>
+                {!ready ? <p className="mt-1 text-sm text-muted">Chega na {stage}.</p> : null}
+              </div>
+            </>
+          );
+          return (
+            <li key={title}>
+              {ready ? (
+                <Link href={href} className="flex gap-4 rounded-lg border border-border bg-surface p-5 transition-colors hover:border-brass/60">{inner}</Link>
+              ) : (
+                <div className="flex gap-4 rounded-lg border border-dashed border-border p-5 opacity-80" aria-disabled>{inner}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}

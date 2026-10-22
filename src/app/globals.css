@@ -1,26 +1,111 @@
 @import "tailwindcss";
 
+/*
+ * Personal Finance Hub — tokens
+ * Direção: livro-razão de private banking. Petróleo profundo, papel frio,
+ * latão como único acento. O número do patrimônio, em serifa, é o elemento marcante;
+ * todo o resto é sóbrio.
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #eef2f1;      /* papel frio */
+  --surface: #ffffff;
+  --surface-2: #e3e9e8;
+  --foreground: #142a31;      /* petróleo-tinta */
+  --muted: #5a6f74;
+  --border: #cfd9d8;
+  --brass: #9c7a35;           /* latão (contraste AA sobre papel) */
+  --brass-soft: #efe5cf;
+  --positive: #23795a;
+  --negative: #b4483a;
+  --ring: #9c7a35;
+  --sidebar: #142a31;
+  --sidebar-foreground: #d7e2e1;
+  --sidebar-muted: #8aa1a4;
+  --sidebar-active: #1f3c45;
+}
+
+.dark {
+  --background: #10232a;
+  --surface: #16303a;
+  --surface-2: #1c3944;
+  --foreground: #e6eeed;
+  --muted: #93a8ab;
+  --border: #25444f;
+  --brass: #c8a25a;
+  --brass-soft: #2c3a33;
+  --positive: #4fb88b;
+  --negative: #e27565;
+  --ring: #c8a25a;
+  --sidebar: #0c1c22;
+  --sidebar-foreground: #d7e2e1;
+  --sidebar-muted: #7f979a;
+  --sidebar-active: #18323b;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-brass: var(--brass);
+  --color-brass-soft: var(--brass-soft);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-active: var(--sidebar-active);
+
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-figure: "Newsreader Variable", Georgia, serif;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* Todo número financeiro alinha em colunas */
+  .tabular,
+  table,
+  input[inputmode="decimal"] {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Modo "ocultar valores": borra qualquer elemento marcado como sensível */
+.values-hidden [data-sensitive] {
+  filter: blur(7px);
+  user-select: none;
 }
