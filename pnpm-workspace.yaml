@@ -1,0 +1,9 @@
+# Segurança da cadeia de suprimentos: não instala versões publicadas há menos de 2 dias.
+minimumReleaseAge: 2880
+onlyBuiltDependencies:
+  - prisma
+  - "@prisma/client"
+  - "@prisma/engines"
+  - esbuild
+  - sharp
+  - unrs-resolver
