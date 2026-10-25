@@ -22,6 +22,10 @@ Arquitetura completa: [`docs/architecture.md`](docs/architecture.md) · Seguran�
 
 ## Rodar em desenvolvimento
 
+No Windows, tudo de uma vez: `powershell -ExecutionPolicy Bypass -File .\setup.ps1`
+
+Passo a passo:
+
 ```bash
 pnpm install                       # também gera o Prisma Client
 cp .env.example .env               # preencha SESSION_SECRET, ENCRYPTION_KEY, ALLOWED_USER_EMAIL e a senha do banco
