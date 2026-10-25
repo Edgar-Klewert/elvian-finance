@@ -22,12 +22,7 @@ if (-not (Tem "pnpm")) {
 }
 Write-Host "pnpm $(pnpm -v)"
 
-# 2. Dependências
-Etapa "Instalando dependências (pode levar alguns minutos)"
-pnpm install
-if ($LASTEXITCODE -ne 0) { Falha "pnpm install falhou. Veja a mensagem acima." }
-
-# 3. .env
+# 2. .env (antes das dependências: o prisma generate lê o .env)
 if (Test-Path ".env") {
   Etapa ".env já existe - mantendo o atual"
 } else {
@@ -52,6 +47,11 @@ LOG_LEVEL=info
   [IO.File]::WriteAllText("$PWD\.env", $conteudo)
   Write-Host ".env criado."
 }
+
+# 3. Dependências
+Etapa "Instalando dependências (pode levar alguns minutos)"
+pnpm install
+if ($LASTEXITCODE -ne 0) { Falha "pnpm install falhou. Veja a mensagem acima." }
 
 # 4. Banco (Docker)
 Etapa "Subindo o banco PostgreSQL no Docker"
