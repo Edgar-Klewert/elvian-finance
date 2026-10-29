@@ -1,9 +1,17 @@
 # Segurança da cadeia de suprimentos: não instala versões publicadas há menos de 2 dias.
 minimumReleaseAge: 2880
+
+# Pacotes autorizados a rodar scripts de instalação (os demais são bloqueados).
+# pnpm 11+ usa allowBuilds; onlyBuiltDependencies mantém compatibilidade com o pnpm 10.
+allowBuilds:
+  "@prisma/engines": true
+  prisma: true
+  esbuild: true
+  sharp: true
+  unrs-resolver: true
 onlyBuiltDependencies:
-  - prisma
-  - "@prisma/client"
   - "@prisma/engines"
+  - prisma
   - esbuild
   - sharp
   - unrs-resolver
