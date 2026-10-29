@@ -56,15 +56,17 @@ if ($LASTEXITCODE -ne 0) { Falha "pnpm install falhou. Veja a mensagem acima." }
 # 4. Banco (Docker)
 Etapa "Subindo o banco PostgreSQL no Docker"
 if (-not (Tem "docker")) { Falha "Docker não encontrado. Instale e abra o Docker Desktop, depois rode este script de novo." }
-docker info *> $null
-if ($LASTEXITCODE -ne 0) { Falha "O Docker Desktop não está rodando. Abra-o, espere ficar pronto e rode este script de novo." }
+# Comandos externos escrevem avisos no stderr; não devem derrubar o script.
+$ErrorActionPreference = "Continue"
+$null = docker info 2>&1
+if ($LASTEXITCODE -ne 0) { Falha "O Docker Desktop não está rodando. Abra-o, espere ficar 'Engine running' e rode este script de novo. Se ele não iniciar, rode 'wsl --update' e reinicie o computador." }
 docker compose -f docker-compose.dev.yml up -d
 if ($LASTEXITCODE -ne 0) { Falha "Não foi possível subir o banco." }
 
 Write-Host "Aguardando o banco ficar pronto..."
 $pronto = $false
 for ($i = 0; $i -lt 30; $i++) {
-  docker compose -f docker-compose.dev.yml exec -T db pg_isready -U pfh *> $null
+  $null = docker compose -f docker-compose.dev.yml exec -T db pg_isready -U pfh 2>&1
   if ($LASTEXITCODE -eq 0) { $pronto = $true; break }
   Start-Sleep -Seconds 2
 }
