@@ -81,7 +81,8 @@ if ($LASTEXITCODE -ne 0) { Falha "pnpm db:deploy falhou. Veja a mensagem acima."
 Etapa "Criando seu usuário"
 Write-Host "Senha: pelo menos 12 caracteres, maiúsculas e minúsculas, e um número ou símbolo."
 pnpm user:create
-if ($LASTEXITCODE -ne 0) { Write-Host "(Se o usuário já existia, tudo certo - seguindo.)" -ForegroundColor Yellow }
+if ($LASTEXITCODE -eq 2) { Write-Host "O usuário já existia - seguindo." -ForegroundColor Yellow }
+elseif ($LASTEXITCODE -ne 0) { Falha "Não foi possível criar o usuário (veja o motivo acima). Rode o script de novo para tentar outra senha." }
 
 # 7. App
 Etapa "Iniciando o app em http://localhost:3000  (Ctrl+C para parar)"

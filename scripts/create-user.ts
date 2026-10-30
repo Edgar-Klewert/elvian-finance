@@ -11,6 +11,7 @@ import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { db } from "../src/lib/db";
 import { env } from "../src/lib/env";
+import { AppError } from "../src/lib/errors";
 import { passwordSchema } from "../src/modules/auth/domain/policy";
 import { createOwner, resetOwnerPassword } from "../src/modules/auth/service";
 
@@ -63,6 +64,7 @@ async function main() {
 main()
   .catch((e) => {
     console.error("Erro:", e instanceof Error ? e.message : e);
-    process.exitCode = 1;
+    // 2 = o usuário já existe (o setup trata como sucesso); 1 = qualquer outra falha
+    process.exitCode = e instanceof AppError && e.code === "EXISTS" ? 2 : 1;
   })
   .finally(() => db.$disconnect());
