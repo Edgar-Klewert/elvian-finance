@@ -1,0 +1,63 @@
+import { D, Decimal, sum, type DecimalLike } from "@/lib/money";
+
+export const TRANSACTION_KINDS = ["INCOME", "EXPENSE", "TRANSFER_OUT", "TRANSFER_IN", "ADJUSTMENT"] as const;
+export type TxKind = (typeof TRANSACTION_KINDS)[number];
+
+export const KIND_LABEL: Record<TxKind, string> = {
+  INCOME: "Entrada",
+  EXPENSE: "Saída",
+  TRANSFER_OUT: "Transferência enviada",
+  TRANSFER_IN: "Transferência recebida",
+  ADJUSTMENT: "Ajuste de saldo",
+};
+
+/** Só estes tipos contam como receita/despesa. Transferências e ajustes não alteram o resultado do mês. */
+export const isIncomeOrExpense = (k: TxKind) => k === "INCOME" || k === "EXPENSE";
+
+/**
+ * Converte o valor digitado (sempre positivo) no efeito com sinal sobre o saldo.
+ * Ajuste é o único que aceita valor com sinal.
+ */
+export function signedAmount(kind: TxKind, value: DecimalLike): Decimal {
+  const v = D(value);
+  if (kind === "ADJUSTMENT") {
+    if (v.isZero()) throw new Error("O ajuste não pode ser zero.");
+    return v;
+  }
+  if (v.lte(0)) throw new Error("O valor deve ser maior que zero.");
+  return kind === "INCOME" || kind === "TRANSFER_IN" ? v : v.negated();
+}
+
+/** Confere se o sinal gravado é coerente com o tipo (invariante do livro de lançamentos). */
+export function isSignConsistent(kind: TxKind, amount: DecimalLike): boolean {
+  const v = D(amount);
+  if (v.isZero()) return false;
+  if (kind === "ADJUSTMENT") return true;
+  return kind === "INCOME" || kind === "TRANSFER_IN" ? v.gt(0) : v.lt(0);
+}
+
+/** Saldo = saldo inicial + soma dos lançamentos (já com sinal). */
+export function computeBalance(openingBalance: DecimalLike, amounts: DecimalLike[]): Decimal {
+  return D(openingBalance).plus(sum(amounts));
+}
+
+/** Diferença a lançar como ajuste para que o saldo calculado vire o saldo informado. */
+export function adjustmentDelta(computed: DecimalLike, informed: DecimalLike): Decimal {
+  return D(informed).minus(D(computed));
+}
+
+export interface SummaryRow {
+  kind: TxKind;
+  amount: DecimalLike;
+}
+
+/** Receitas, despesas (positivas) e resultado, ignorando transferências e ajustes. */
+export function summarize(rows: SummaryRow[]) {
+  let income = new Decimal(0);
+  let expense = new Decimal(0);
+  for (const r of rows) {
+    if (r.kind === "INCOME") income = income.plus(D(r.amount));
+    else if (r.kind === "EXPENSE") expense = expense.plus(D(r.amount).abs());
+  }
+  return { income, expense, result: income.minus(expense) };
+}

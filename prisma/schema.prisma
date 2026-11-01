@@ -53,6 +53,12 @@ model User {
   sessions  Session[]
   auditLogs AuditLog[]
   settings  UserSettings?
+
+  institutions  Institution[]
+  accounts      Account[]
+  categories    Category[]
+  transactions  Transaction[]
+  importBatches ImportBatch[]
 }
 
 model Session {
@@ -121,4 +127,148 @@ model RateLimitBucket {
   expiresAt   DateTime
 
   @@index([expiresAt])
+}
+
+// =====================================================================
+// Etapa 2 — Contas e movimentações
+// =====================================================================
+
+enum InstitutionKind {
+  BANK
+  BROKER
+  BOTH
+  OTHER
+}
+
+enum AccountType {
+  CHECKING        // conta corrente
+  SAVINGS         // poupança
+  PAYMENT         // conta de pagamento (carteira digital)
+  INVESTMENT_CASH // saldo em conta da corretora
+  CASH            // dinheiro em espécie
+  OTHER
+}
+
+enum CategoryKind {
+  INCOME
+  EXPENSE
+}
+
+/// Tipos de lançamento. `amount` é sempre o efeito no saldo da conta (com sinal):
+/// INCOME +, EXPENSE −, TRANSFER_IN +, TRANSFER_OUT −, ADJUSTMENT ±.
+/// Somente INCOME e EXPENSE entram em receitas/despesas; transferências e ajustes não.
+enum TransactionKind {
+  INCOME
+  EXPENSE
+  TRANSFER_OUT
+  TRANSFER_IN
+  ADJUSTMENT
+}
+
+model Institution {
+  id        String          @id @default(cuid())
+  userId    String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  kind      InstitutionKind @default(BANK)
+  color     String          @default("#5a6f74") // identificação visual (hex)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  accounts Account[]
+
+  @@unique([userId, name])
+}
+
+model Account {
+  id             String      @id @default(cuid())
+  userId         String
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  institutionId  String
+  institution    Institution @relation(fields: [institutionId], references: [id], onDelete: Restrict)
+  name           String
+  type           AccountType @default(CHECKING)
+  currency       String      @default("BRL") @db.Char(3)
+  agency         String?
+  accountNumber  String?     // identificação da conta (opcional)
+  openingBalance Decimal     @db.Decimal(19, 4)
+  openingDate    DateTime    @db.Date // data de referência do saldo inicial
+  notes          String?
+  archivedAt     DateTime?
+  source         DataSource  @default(MANUAL)
+  externalId     String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  transactions  Transaction[]
+  importBatches ImportBatch[]
+
+  @@index([userId])
+}
+
+model Category {
+  id         String       @id @default(cuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parentId   String?
+  parent     Category?    @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children   Category[]   @relation("CategoryTree")
+  name       String
+  kind       CategoryKind
+  color      String?
+  archivedAt DateTime?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  transactions Transaction[]
+
+  @@index([userId, kind])
+}
+
+model Transaction {
+  id              String          @id @default(cuid())
+  userId          String
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId       String
+  account         Account         @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  kind            TransactionKind
+  amount          Decimal         @db.Decimal(19, 4)
+  date            DateTime        @db.Date
+  description     String
+  categoryId      String?
+  category        Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  notes           String?
+  // Os dois lados de uma transferência compartilham o mesmo transferGroupId.
+  transferGroupId String?
+  importBatchId   String?
+  importBatch     ImportBatch?    @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+  // Hash de (conta, data, valor, descrição) usado para detectar duplicatas na importação.
+  dedupeHash      String?
+  source          DataSource      @default(MANUAL)
+  externalId      String?
+  deletedAt       DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([userId, date])
+  @@index([accountId, date])
+  @@index([transferGroupId])
+  @@index([userId, dedupeHash])
+}
+
+model ImportBatch {
+  id            String        @id @default(cuid())
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId     String
+  account       Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  filename      String
+  totalRows     Int
+  importedRows  Int
+  skippedRows   Int
+  createdAt     DateTime      @default(now())
+
+  transactions Transaction[]
+
+  @@index([userId, createdAt])
 }

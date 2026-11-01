@@ -9,8 +9,8 @@ Arquitetura completa: [`docs/architecture.md`](docs/architecture.md) · Seguran�
 | Etapa | Conteúdo | Status |
 |---|---|---|
 | 1. Fundação | Stack, banco, autenticação, layout, migrations, Docker | ✅ concluída |
-| 2. Contas e movimentações | Instituições, contas, lançamentos, categorias, transferências | próxima |
-| 3. Investimentos | Ativos, operações, preço médio, cotações, proventos | — |
+| 2. Contas e movimentações | Instituições, contas, lançamentos, transferências, ajustes, categorias, filtros, importação/exportação CSV | ✅ concluída |
+| 3. Investimentos | Ativos, operações, preço médio, cotações, proventos | próxima |
 | 4. Cartões e dívidas | Faturas, parcelamentos, amortizações | — |
 | 5. Dashboard | Patrimônio, gráficos, benchmarks, alertas | — |
 | 6. Produção | Backups criptografados, E2E, hospedagem | — |
@@ -43,6 +43,14 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"     
 ```
 
 Esqueceu a senha? `pnpm user:create --reset-password` (encerra todas as sessões).
+
+## Atualizar depois de receber uma nova etapa
+
+```bash
+pnpm install        # só se package.json mudou
+pnpm db:deploy      # aplica as migrations novas
+pnpm dev
+```
 
 ## Testes
 

@@ -303,6 +303,13 @@ Ao fim de cada etapa: código, migrations, testes passando e um resumo do que fo
 
 ---
 
+## 9.1 Notas de implementação
+
+- **Etapa 2:** nos módulos `accounts`, `categories` e `transactions`, o acesso a dados fica em `service.ts` (sem `repository.ts` separado), sempre filtrado por `userId`. O módulo `auth` mantém o repositório separado. Se um módulo crescer, o repositório é extraído.
+- Saldos de conta são sempre calculados (saldo inicial + lançamentos); "saldo atual" informado vira um lançamento de ajuste.
+- Transferências são dois lançamentos (`TRANSFER_OUT`/`TRANSFER_IN`) com o mesmo `transferGroupId`; editar ou excluir um lado afeta os dois.
+- Importação CSV: hash de deduplicação por conta + data + valor + descrição normalizada + ocorrência no arquivo.
+
 ## 10. Decisões confirmadas (26/11/2026)
 
 Todas aprovadas como propostas: código em pasta local, sessões próprias em vez de Auth.js, 2FA TOTP opcional na v1, compra no cartão como despesa na data da compra, pnpm.

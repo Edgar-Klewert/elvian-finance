@@ -13,7 +13,8 @@ export const RATE_LIMITS = {
   loginByIp: { limit: 20, windowSeconds: 15 * 60 },
   totp: { limit: 5, windowSeconds: 10 * 60 },
   passwordChange: { limit: 5, windowSeconds: 60 * 60 },
-  sensitive: { limit: 30, windowSeconds: 60 },
+  sensitive: { limit: 120, windowSeconds: 60 },
+  import: { limit: 20, windowSeconds: 10 * 60 },
 } satisfies Record<string, RateLimitRule>;
 
 /**

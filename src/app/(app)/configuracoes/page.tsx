@@ -5,11 +5,11 @@ import { PageHeader } from "@/components/layout/page-header";
 
 export const metadata: Metadata = { title: "Configurações" };
 
-const SECTIONS = [
+const SECTIONS: { href: string; icon: typeof ShieldCheck; title: string; body: string; ready: boolean; stage?: string }[] = [
   { href: "/configuracoes/seguranca", icon: ShieldCheck, title: "Segurança", body: "Senha, verificação em duas etapas e sessões ativas.", ready: true },
-  { href: "#", icon: Tags, title: "Categorias", body: "Categorias e subcategorias de receitas e despesas.", ready: false, stage: "Etapa 2" },
+  { href: "/configuracoes/categorias", icon: Tags, title: "Categorias", body: "Categorias e subcategorias de receitas e despesas.", ready: true },
   { href: "#", icon: Plug, title: "Fontes de dados", body: "Provedores de cotações, câmbio e benchmarks.", ready: false, stage: "Etapa 3" },
-  { href: "#", icon: Database, title: "Importação e backup", body: "CSV, Excel e exportação JSON.", ready: false, stage: "Etapa 2" },
+  { href: "/configuracoes/importacao", icon: Database, title: "Importação", body: "Importar extratos em CSV com pré-visualização. A exportação fica em Movimentações.", ready: true },
 ];
 
 export default function SettingsPage() {

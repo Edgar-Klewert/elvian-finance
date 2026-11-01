@@ -25,6 +25,10 @@
   --sidebar-foreground: #d7e2e1;
   --sidebar-muted: #8aa1a4;
   --sidebar-active: #1f3c45;
+  /* Gráficos: receitas × despesas (validado p/ daltonismo, contraste ≥ 3:1) */
+  --chart-income: #2f6fc0;
+  --chart-expense: #b86f1f;
+  --chart-grid: #dde5e4;
 }
 
 .dark {
@@ -43,6 +47,9 @@
   --sidebar-foreground: #d7e2e1;
   --sidebar-muted: #7f979a;
   --sidebar-active: #18323b;
+  --chart-income: #5b9ee6;
+  --chart-expense: #c98436;
+  --chart-grid: #234049;
 }
 
 @theme inline {
@@ -61,6 +68,8 @@
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-muted: var(--sidebar-muted);
   --color-sidebar-active: var(--sidebar-active);
+  --color-chart-income: var(--chart-income);
+  --color-chart-expense: var(--chart-expense);
 
   --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-figure: "Newsreader Variable", Georgia, serif;
