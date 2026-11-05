@@ -36,8 +36,8 @@ if (Test-Path ".env") {
 POSTGRES_USER=pfh
 POSTGRES_PASSWORD=$dbPass
 POSTGRES_DB=pfh
-DATABASE_URL="postgresql://pfh:$dbPass@localhost:5432/pfh"
-TEST_DATABASE_URL="postgresql://pfh:$dbPass@localhost:5432/pfh_test"
+DATABASE_URL="postgresql://pfh:$dbPass@127.0.0.1:5432/pfh"
+TEST_DATABASE_URL="postgresql://pfh:$dbPass@127.0.0.1:5432/pfh_test"
 APP_URL="http://localhost:3000"
 ALLOWED_USER_EMAIL="$($email.Trim().ToLower())"
 SESSION_SECRET="$session"
