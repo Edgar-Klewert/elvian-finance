@@ -59,6 +59,11 @@ model User {
   categories    Category[]
   transactions  Transaction[]
   importBatches ImportBatch[]
+
+  assets     Asset[]
+  positions  Position[]
+  operations InvestmentOperation[]
+  assetNotes AssetNote[]
 }
 
 model Session {
@@ -163,6 +168,9 @@ enum TransactionKind {
   TRANSFER_OUT
   TRANSFER_IN
   ADJUSTMENT
+  INVESTMENT_OUT    // aporte: dinheiro sai da conta e vira ativo (não é despesa)
+  INVESTMENT_IN     // venda/resgate/amortização creditados na conta (não é receita)
+  INVESTMENT_INCOME // provento creditado na conta (é receita)
 }
 
 model Institution {
@@ -175,7 +183,8 @@ model Institution {
   createdAt DateTime        @default(now())
   updatedAt DateTime        @updatedAt
 
-  accounts Account[]
+  accounts  Account[]
+  positions Position[]
 
   @@unique([userId, name])
 }
@@ -242,6 +251,7 @@ model Transaction {
   transferGroupId String?
   importBatchId   String?
   importBatch     ImportBatch?    @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+  operation       InvestmentOperation?
   // Hash de (conta, data, valor, descrição) usado para detectar duplicatas na importação.
   dedupeHash      String?
   source          DataSource      @default(MANUAL)
@@ -271,4 +281,189 @@ model ImportBatch {
   transactions Transaction[]
 
   @@index([userId, createdAt])
+}
+
+// =====================================================================
+// Etapa 3 — Investimentos
+// =====================================================================
+
+enum Market {
+  BR
+  INTL
+}
+
+/// Categoria do ativo (o rótulo e o grupo ficam no código: investments/domain/catalog.ts).
+enum AssetCategory {
+  // Brasil — renda variável
+  STOCK_BR
+  FII
+  ETF_BR
+  BDR
+  OPTION
+  OTHER_EXCHANGE_BR
+  // Brasil — renda fixa
+  CDB
+  RDB
+  LCI
+  LCA
+  TESOURO_SELIC
+  TESOURO_PREFIXADO
+  TESOURO_IPCA
+  DEBENTURE
+  CRI
+  CRA
+  LC
+  POUPANCA
+  OTHER_FIXED_BR
+  // Brasil — outras
+  FUND_BR
+  PENSION
+  CRYPTO_BR
+  COE
+  OTHER_BR
+  // Exterior
+  STOCK_INTL
+  ETF_INTL
+  REIT
+  BOND
+  TREASURY
+  ADR
+  CRYPTO_INTL
+  FUND_INTL
+  OTHER_INTL
+}
+
+enum OperationType {
+  BUY
+  SELL
+  DIVIDEND
+  JCP
+  INTEREST      // juros e rendimentos
+  AMORTIZATION  // devolução de capital (reduz o custo)
+  BONUS         // bonificação em ações
+  SPLIT         // desdobramento
+  REVERSE_SPLIT // grupamento
+  FEE           // taxa avulsa (custódia, corretagem)
+}
+
+enum QuoteKind {
+  REALTIME
+  DELAYED
+  CLOSE
+  MANUAL
+}
+
+model Asset {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  market    Market
+  category  AssetCategory
+  ticker    String?       // código de negociação; opcional para renda fixa
+  name      String
+  currency  String        @db.Char(3)
+  country   String        @db.Char(2)
+  exchange  String?
+  sector    String?
+  source    DataSource    @default(MANUAL)
+  externalId String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  positions Position[]
+  quotes    PriceQuote[]
+  notes     AssetNote[]
+
+  @@index([userId, market])
+  @@index([userId, ticker])
+}
+
+/// Posição = ativo × corretora (custódia). O mesmo ativo em duas corretoras são duas posições.
+model Position {
+  id         String      @id @default(cuid())
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assetId    String
+  asset      Asset       @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  brokerId   String
+  broker     Institution @relation(fields: [brokerId], references: [id], onDelete: Restrict)
+  createdAt  DateTime    @default(now())
+
+  operations InvestmentOperation[]
+
+  @@unique([assetId, brokerId])
+  @@index([userId])
+}
+
+/// Histórico de operações. A posição atual é sempre recalculada a partir daqui.
+/// Valores na moeda do ativo; fxRate = reais por 1 unidade da moeda do ativo na data.
+model InvestmentOperation {
+  id                String        @id @default(cuid())
+  userId            String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  positionId        String
+  position          Position      @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  type              OperationType
+  date              DateTime      @db.Date
+  quantity          Decimal?      @db.Decimal(28, 10)
+  unitPrice         Decimal?      @db.Decimal(28, 10)
+  amount            Decimal?      @db.Decimal(19, 4) // valor bruto de provento, amortização ou taxa
+  fees              Decimal       @default(0) @db.Decimal(19, 4)
+  taxes             Decimal       @default(0) @db.Decimal(19, 4) // IR retido na fonte
+  factor            Decimal?      @db.Decimal(28, 10) // desdobramento/grupamento: 1 → N
+  fxRate            Decimal?      @db.Decimal(28, 10)
+  fxSource          String?
+  notes             String?
+  cashTransactionId String?       @unique
+  cashTransaction   Transaction?  @relation(fields: [cashTransactionId], references: [id], onDelete: SetNull)
+  source            DataSource    @default(MANUAL)
+  externalId        String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@index([positionId, date])
+  @@index([userId, type, date])
+}
+
+/// Cotação registrada com fonte, horário e tipo. Nunca inventada: sem fonte, não há registro.
+model PriceQuote {
+  id             String    @id @default(cuid())
+  assetId        String
+  asset          Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  price          Decimal   @db.Decimal(28, 10)
+  currency       String    @db.Char(3)
+  asOf           DateTime
+  kind           QuoteKind
+  source         String
+  dailyChangePct Decimal?  @db.Decimal(12, 6)
+  createdAt      DateTime  @default(now())
+
+  @@index([assetId, asOf])
+}
+
+/// Câmbio: reais por 1 unidade de `base` na data, com a fonte (ex.: PTAX venda do BCB).
+model FxRate {
+  id        String   @id @default(cuid())
+  base      String   @db.Char(3)
+  quote     String   @db.Char(3)
+  rate      Decimal  @db.Decimal(28, 10)
+  date      DateTime @db.Date
+  source    String
+  createdAt DateTime @default(now())
+
+  @@unique([base, quote, date, source])
+  @@index([base, quote, date])
+}
+
+model AssetNote {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assetId   String
+  asset     Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([assetId])
 }

@@ -6,7 +6,7 @@ import { D, Decimal, parseMoneyInput } from "@/lib/money";
 import { Prisma } from "@/generated/prisma/client";
 import { assertAccountOwned } from "@/modules/accounts/service";
 import { assertCategoryUsable } from "@/modules/categories/service";
-import { signedAmount, type TxKind } from "./domain/rules";
+import { isInvestmentKind, signedAmount, type TxKind } from "./domain/rules";
 import { dedupeHash, parseStatement, withOccurrences } from "./domain/csv";
 import { transactionInputSchema, transactionUpdateSchema, type TransactionFilters } from "./schemas";
 
@@ -64,8 +64,9 @@ export async function createTransaction(db: Db, userId: string, raw: unknown) {
 /** Edita data, descrição, valor, categoria e notas. Numa transferência, os dois lados mudam juntos. */
 export async function updateTransaction(db: Db, userId: string, raw: unknown) {
   const input = transactionUpdateSchema.parse(raw);
-  const current = await db.transaction.findFirst({ where: { id: input.id, userId, deletedAt: null }, include: { account: true } });
+  const current = await db.transaction.findFirst({ where: { id: input.id, userId, deletedAt: null }, include: { account: true, operation: { select: { id: true } } } });
   if (!current) throw new AppError("NOT_FOUND", "Lançamento não encontrado.", 404);
+  if (current.operation || isInvestmentKind(current.kind as TxKind)) throw new AppError("LINKED", "Este lançamento veio de uma operação de investimento. Altere-o pela tela do ativo.");
   assertDateAfterOpening(input.date, current.account.openingDate);
   const value = parseMoneyInput(input.amount)!;
   const kind = current.kind as TxKind;
@@ -99,8 +100,9 @@ export async function updateTransaction(db: Db, userId: string, raw: unknown) {
 
 /** Exclusão lógica (mantém histórico/auditoria). Transferências são excluídas nos dois lados. */
 export async function deleteTransaction(db: Db, userId: string, id: string) {
-  const current = await db.transaction.findFirst({ where: { id, userId, deletedAt: null } });
+  const current = await db.transaction.findFirst({ where: { id, userId, deletedAt: null }, include: { operation: { select: { id: true } } } });
   if (!current) throw new AppError("NOT_FOUND", "Lançamento não encontrado.", 404);
+  if (current.operation || isInvestmentKind(current.kind as TxKind)) throw new AppError("LINKED", "Este lançamento veio de uma operação de investimento. Exclua a operação pela tela do ativo.");
   const now = new Date();
   await db.transaction.updateMany({
     where: { userId, deletedAt: null, ...(current.transferGroupId ? { transferGroupId: current.transferGroupId } : { id }) },
@@ -125,6 +127,7 @@ function buildWhere(userId: string, f: TransactionFilters): Prisma.TransactionWh
   if (f.institutionId) where.account = { institutionId: f.institutionId };
   if (f.categoryId) where.OR = [{ categoryId: f.categoryId }, { category: { parentId: f.categoryId } }];
   if (f.kind === "TRANSFER") where.kind = { in: ["TRANSFER_IN", "TRANSFER_OUT"] };
+  else if (f.kind === "INVESTMENT") where.kind = { in: ["INVESTMENT_OUT", "INVESTMENT_IN", "INVESTMENT_INCOME"] };
   else if (f.kind) where.kind = f.kind;
   const min = f.min ? parseMoneyInput(f.min)?.abs() : null;
   const max = f.max ? parseMoneyInput(f.max)?.abs() : null;
@@ -208,10 +211,11 @@ export async function incomeExpenseSummary(db: Db, userId: string, opts: { month
   const { from: seriesFrom } = monthRange(firstMonth);
 
   const rows = await db.$queryRaw<{ month: string; kind: string; total: Prisma.Decimal }[]>`
-    SELECT to_char(t."date", 'YYYY-MM') AS month, t."kind"::text AS kind, SUM(t."amount") AS total
+    SELECT to_char(t."date", 'YYYY-MM') AS month,
+           CASE WHEN t."kind" = 'INVESTMENT_INCOME' THEN 'INCOME' ELSE t."kind"::text END AS kind, SUM(t."amount") AS total
     FROM "Transaction" t JOIN "Account" a ON a."id" = t."accountId"
     WHERE t."userId" = ${userId} AND t."deletedAt" IS NULL AND a."currency" = ${currency}
-      AND t."kind" IN ('INCOME', 'EXPENSE')
+      AND t."kind" IN ('INCOME', 'EXPENSE', 'INVESTMENT_INCOME')
       AND t."date" >= ${dateOnly(seriesFrom)} AND t."date" <= ${dateOnly(to)}
     GROUP BY 1, 2
   `;
@@ -227,13 +231,13 @@ export async function incomeExpenseSummary(db: Db, userId: string, opts: { month
   const { from } = monthRange(opts.month);
   const byCat = await db.$queryRaw<{ categoryId: string | null; name: string | null; color: string | null; kind: string; total: Prisma.Decimal }[]>`
     SELECT COALESCE(p."id", c."id") AS "categoryId", COALESCE(p."name", c."name") AS name, COALESCE(p."color", c."color") AS color,
-           t."kind"::text AS kind, SUM(t."amount") AS total
+           CASE WHEN t."kind" = 'INVESTMENT_INCOME' THEN 'INCOME' ELSE t."kind"::text END AS kind, SUM(t."amount") AS total
     FROM "Transaction" t
       JOIN "Account" a ON a."id" = t."accountId"
       LEFT JOIN "Category" c ON c."id" = t."categoryId"
       LEFT JOIN "Category" p ON p."id" = c."parentId"
     WHERE t."userId" = ${userId} AND t."deletedAt" IS NULL AND a."currency" = ${currency}
-      AND t."kind" IN ('INCOME', 'EXPENSE')
+      AND t."kind" IN ('INCOME', 'EXPENSE', 'INVESTMENT_INCOME')
       AND t."date" >= ${dateOnly(from)} AND t."date" <= ${dateOnly(to)}
     GROUP BY 1, 2, 3, 4
   `;

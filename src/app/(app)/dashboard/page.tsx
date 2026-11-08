@@ -6,6 +6,7 @@ import { currentMonth, formatMonthLong, formatMonthName, todayIso } from "@/lib/
 import { requireSession } from "@/modules/auth";
 import { listAccountsWithBalances, listInstitutions, totalsByCurrency } from "@/modules/accounts/service";
 import { incomeExpenseSummary, recentTransactions } from "@/modules/transactions/service";
+import { getPortfolio } from "@/modules/investments/service";
 import { loadFormOptions, serializeRows } from "@/modules/transactions/page-data";
 import { NewAccountButton } from "@/modules/accounts/ui/account-form";
 import { NewTransactionButton } from "@/modules/transactions/ui/transaction-form";
@@ -20,23 +21,27 @@ export default async function DashboardPage() {
   const first = (user.name ?? "").split(" ")[0];
   const month = currentMonth();
   const today = todayIso();
-  const [accounts, institutions, summary, recent, { accountOptions, categoryOptions }] = await Promise.all([
+  const [accounts, institutions, summary, recent, { accountOptions, categoryOptions }, portfolio] = await Promise.all([
     listAccountsWithBalances(db, user.id),
     listInstitutions(db, user.id),
     incomeExpenseSummary(db, user.id, { month, months: 1 }),
     recentTransactions(db, user.id, 6),
     loadFormOptions(user.id),
+    getPortfolio(db, user.id),
   ]);
+  const invested = portfolio.totals.valueBRL;
+  const hasInvestments = portfolio.rows.length > 0;
   const totals = totalsByCurrency(accounts);
   const brl = totals.find((t) => t.currency === "BRL");
   const others = totals.filter((t) => t.currency !== "BRL");
-  const hasAccounts = accounts.length > 0;
+  const hasAccounts = accounts.length > 0 || hasInvestments;
+  const netWorth = (brl?.total ?? invested.minus(invested)).plus(invested);
   const m = summary.current;
 
   const steps = [
     { title: "Cadastre suas contas", body: "Bancos e saldos iniciais. É a base do patrimônio.", href: "/contas", done: hasAccounts, stage: null },
     { title: "Registre movimentações", body: "Lance entradas e saídas ou importe um extrato em CSV.", href: "/movimentacoes", done: recent.length > 0, stage: null },
-    { title: "Registre seus investimentos", body: "Corretoras, ativos e operações no Brasil e no exterior.", href: "/investimentos/nacional", done: false, stage: "Etapa 3" },
+    { title: "Registre seus investimentos", body: "Corretoras, ativos e operações no Brasil e no exterior.", href: "/investimentos/nacional", done: hasInvestments, stage: null },
     { title: "Adicione cartões e dívidas", body: "Faturas, parcelamentos e saldos devedores entram nos passivos.", href: "/cartoes", done: false, stage: "Etapa 4" },
   ];
 
@@ -46,7 +51,7 @@ export default async function DashboardPage() {
         <p className="text-muted">{first ? `Olá, ${first}.` : "Olá."} Seu patrimônio líquido</p>
         {hasAccounts ? (
           <h1 id="pl">
-            <Money value={brl?.total ?? "0"} className="font-[family-name:var(--font-figure)] text-[clamp(44px,7vw,76px)] leading-none font-medium tracking-tight" />
+            <Money value={netWorth} className="font-[family-name:var(--font-figure)] text-[clamp(44px,7vw,76px)] leading-none font-medium tracking-tight" />
           </h1>
         ) : (
           <h1 id="pl" className="font-[family-name:var(--font-figure)] text-[clamp(44px,7vw,76px)] leading-none font-medium tracking-tight text-muted/60" data-sensitive>
@@ -55,7 +60,7 @@ export default async function DashboardPage() {
         )}
         <p className="max-w-[65ch] text-muted">
           {hasAccounts
-            ? "Por enquanto, soma das contas em reais. Investimentos, cartões e dívidas entram no cálculo nas próximas etapas."
+            ? `Contas em reais${hasInvestments ? " + investimentos" : ""}. Cartões e dívidas entram no cálculo na Etapa 4.${portfolio.totals.positionsAtCost ? ` ${portfolio.totals.positionsAtCost} investimento(s) sem cotação somado(s) pelo custo.` : ""}`
             : "Ainda não há dados. O valor aparece assim que houver contas cadastradas — nada é estimado."}
           {others.length ? ` Contas em ${others.map((o) => o.currency).join(", ")} aparecem em Contas até haver câmbio.` : ""}
         </p>
@@ -67,8 +72,9 @@ export default async function DashboardPage() {
       </section>
 
       {hasAccounts ? (
-        <section aria-label={`Resumo de ${formatMonthLong(month)}`} className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
+        <section aria-label={`Resumo de ${formatMonthLong(month)}`} className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2 lg:grid-cols-5">
           <Kpi label="Em contas" value={brl?.total.toFixed(2) ?? "0"} href="/contas" />
+          <Kpi label="Investido" value={invested.toFixed(2)} href="/investimentos/nacional" />
           <Kpi label={`Receitas em ${formatMonthName(month)}`} value={m.income.toFixed(2)} href="/receitas-despesas" />
           <Kpi label={`Despesas em ${formatMonthName(month)}`} value={m.expense.toFixed(2)} href="/receitas-despesas" />
           <Kpi label="Resultado do mês" value={m.result.toFixed(2)} signed href="/receitas-despesas" />

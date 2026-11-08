@@ -1,6 +1,6 @@
 import { D, Decimal, sum, type DecimalLike } from "@/lib/money";
 
-export const TRANSACTION_KINDS = ["INCOME", "EXPENSE", "TRANSFER_OUT", "TRANSFER_IN", "ADJUSTMENT"] as const;
+export const TRANSACTION_KINDS = ["INCOME", "EXPENSE", "TRANSFER_OUT", "TRANSFER_IN", "ADJUSTMENT", "INVESTMENT_OUT", "INVESTMENT_IN", "INVESTMENT_INCOME"] as const;
 export type TxKind = (typeof TRANSACTION_KINDS)[number];
 
 export const KIND_LABEL: Record<TxKind, string> = {
@@ -9,10 +9,16 @@ export const KIND_LABEL: Record<TxKind, string> = {
   TRANSFER_OUT: "Transferência enviada",
   TRANSFER_IN: "Transferência recebida",
   ADJUSTMENT: "Ajuste de saldo",
+  INVESTMENT_OUT: "Aplicação em investimento",
+  INVESTMENT_IN: "Resgate de investimento",
+  INVESTMENT_INCOME: "Provento de investimento",
 };
 
+/** Lançamentos gerados por operações de investimento: editados só pela tela de investimentos. */
+export const isInvestmentKind = (k: TxKind) => k === "INVESTMENT_OUT" || k === "INVESTMENT_IN" || k === "INVESTMENT_INCOME";
+
 /** Só estes tipos contam como receita/despesa. Transferências e ajustes não alteram o resultado do mês. */
-export const isIncomeOrExpense = (k: TxKind) => k === "INCOME" || k === "EXPENSE";
+export const isIncomeOrExpense = (k: TxKind) => k === "INCOME" || k === "EXPENSE" || k === "INVESTMENT_INCOME";
 
 /**
  * Converte o valor digitado (sempre positivo) no efeito com sinal sobre o saldo.
@@ -25,7 +31,7 @@ export function signedAmount(kind: TxKind, value: DecimalLike): Decimal {
     return v;
   }
   if (v.lte(0)) throw new Error("O valor deve ser maior que zero.");
-  return kind === "INCOME" || kind === "TRANSFER_IN" ? v : v.negated();
+  return kind === "INCOME" || kind === "TRANSFER_IN" || kind === "INVESTMENT_IN" || kind === "INVESTMENT_INCOME" ? v : v.negated();
 }
 
 /** Confere se o sinal gravado é coerente com o tipo (invariante do livro de lançamentos). */
@@ -33,7 +39,7 @@ export function isSignConsistent(kind: TxKind, amount: DecimalLike): boolean {
   const v = D(amount);
   if (v.isZero()) return false;
   if (kind === "ADJUSTMENT") return true;
-  return kind === "INCOME" || kind === "TRANSFER_IN" ? v.gt(0) : v.lt(0);
+  return kind === "INCOME" || kind === "TRANSFER_IN" || kind === "INVESTMENT_IN" || kind === "INVESTMENT_INCOME" ? v.gt(0) : v.lt(0);
 }
 
 /** Saldo = saldo inicial + soma dos lançamentos (já com sinal). */
@@ -56,7 +62,7 @@ export function summarize(rows: SummaryRow[]) {
   let income = new Decimal(0);
   let expense = new Decimal(0);
   for (const r of rows) {
-    if (r.kind === "INCOME") income = income.plus(D(r.amount));
+    if (r.kind === "INCOME" || r.kind === "INVESTMENT_INCOME") income = income.plus(D(r.amount));
     else if (r.kind === "EXPENSE") expense = expense.plus(D(r.amount).abs());
   }
   return { income, expense, result: income.minus(expense) };

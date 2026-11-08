@@ -10,8 +10,8 @@ Arquitetura completa: [`docs/architecture.md`](docs/architecture.md) · Seguran�
 |---|---|---|
 | 1. Fundação | Stack, banco, autenticação, layout, migrations, Docker | ✅ concluída |
 | 2. Contas e movimentações | Instituições, contas, lançamentos, transferências, ajustes, categorias, filtros, importação/exportação CSV | ✅ concluída |
-| 3. Investimentos | Ativos, operações, preço médio, cotações, proventos | próxima |
-| 4. Cartões e dívidas | Faturas, parcelamentos, amortizações | — |
+| 3. Investimentos | Corretoras, ativos BR/exterior, operações, preço médio, posições por custódia, proventos, notas, cotações (brapi/Twelve Data/manual), câmbio PTAX | ✅ concluída |
+| 4. Cartões e dívidas | Faturas, parcelamentos, amortizações | próxima |
 | 5. Dashboard | Patrimônio, gráficos, benchmarks, alertas | — |
 | 6. Produção | Backups criptografados, E2E, hospedagem | — |
 
@@ -51,6 +51,17 @@ pnpm install        # só se package.json mudou
 pnpm db:deploy      # aplica as migrations novas
 pnpm dev
 ```
+
+## Cotações automáticas (opcional)
+
+Sem chave, tudo funciona com preço manual. Para cotações automáticas, adicione ao `.env` e reinicie:
+
+```
+BRAPI_TOKEN="..."          # B3 — brapi.dev
+TWELVE_DATA_API_KEY="..."  # exterior — twelvedata.com
+```
+
+O câmbio PTAX do Banco Central é público e não precisa de chave. Status em Configurações → Fontes de dados.
 
 ## Testes
 

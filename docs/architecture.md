@@ -310,6 +310,8 @@ Ao fim de cada etapa: código, migrations, testes passando e um resumo do que fo
 - Transferências são dois lançamentos (`TRANSFER_OUT`/`TRANSFER_IN`) com o mesmo `transferGroupId`; editar ou excluir um lado afeta os dois.
 - Importação CSV: hash de deduplicação por conta + data + valor + descrição normalizada + ocorrência no arquivo.
 
+- **Etapa 3:** posição = ativo × corretora; recalculada sempre a partir de `InvestmentOperation`. Renda fixa usa quantidade 1 e o valor total atualizado vira preço unitário manual. Operações em data futura só para proventos (agenda). Lançamentos de caixa vinculados (`INVESTMENT_OUT/IN/INCOME`) não podem ser editados pela tela de movimentações. Cotações sem fonte nunca são estimadas: a posição é somada pelo custo e sinalizada.
+
 ## 10. Decisões confirmadas (26/11/2026)
 
 Todas aprovadas como propostas: código em pasta local, sessões próprias em vez de Auth.js, 2FA TOTP opcional na v1, compra no cartão como despesa na data da compra, pnpm.

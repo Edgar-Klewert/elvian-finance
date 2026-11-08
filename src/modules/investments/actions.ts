@@ -1,0 +1,73 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { db } from "@/lib/db";
+import { runAction } from "@/lib/action";
+import { AppError } from "@/lib/errors";
+import { isIsoDate } from "@/lib/dates";
+import { consumeRateLimit } from "@/lib/rate-limit";
+import * as svc from "./service";
+
+const refresh = () => {
+  revalidatePath("/investimentos", "layout");
+  revalidatePath("/contas", "layout");
+  revalidatePath("/movimentacoes");
+  revalidatePath("/receitas-despesas");
+  revalidatePath("/dashboard");
+};
+
+export async function recordOperationAction(input: unknown) {
+  const r = await runAction("investment.record", (userId) => svc.recordOperation(db, userId, input), "Operação registrada.");
+  if (r.ok) refresh();
+  return r;
+}
+
+export async function deleteOperationAction(id: string) {
+  const r = await runAction("investment.delete", (userId) => svc.deleteOperation(db, userId, String(id)), "Operação excluída.");
+  if (r.ok) refresh();
+  return r;
+}
+
+export async function setManualPriceAction(input: unknown) {
+  const r = await runAction("investment.price", (userId) => svc.setManualPrice(db, userId, input), "Preço atualizado.");
+  if (r.ok) refresh();
+  return r;
+}
+
+export async function refreshQuotesAction(market: "BR" | "INTL") {
+  const r = await runAction("investment.refresh", async (userId) => {
+    // Limite próprio para respeitar as cotas gratuitas dos provedores
+    await consumeRateLimit(db, `quotes:${userId}`, { limit: 6, windowSeconds: 10 * 60 });
+    return svc.refreshQuotes(db, userId, market === "INTL" ? "INTL" : "BR");
+  });
+  if (r.ok) refresh();
+  return r;
+}
+
+/** Busca o câmbio (PTAX) de uma data para preencher o formulário. */
+export async function fetchFxAction(base: string, date: string) {
+  return runAction("investment.fx", async () => {
+    if (!/^[A-Z]{3}$/.test(base) || !isIsoDate(date)) throw new AppError("INVALID", "Moeda ou data inválida.");
+    const fx = await svc.getFxForDate(db, base, date);
+    if (!fx) throw new AppError("FX_UNAVAILABLE", "Não foi possível obter o câmbio dessa data. Informe manualmente.");
+    return { rate: fx.rate.toFixed(4).replace(".", ","), date: fx.date, source: fx.source };
+  });
+}
+
+export async function addNoteAction(input: unknown) {
+  const r = await runAction("investment.note", async (userId) => (await svc.addNote(db, userId, input)).id, "Nota salva.");
+  if (r.ok) revalidatePath("/investimentos", "layout");
+  return r;
+}
+
+export async function deleteNoteAction(id: string) {
+  const r = await runAction("investment.note.delete", (userId) => svc.deleteNote(db, userId, String(id)), "Nota excluída.");
+  if (r.ok) revalidatePath("/investimentos", "layout");
+  return r;
+}
+
+export async function createBrokerAction(input: unknown) {
+  const r = await runAction("investment.broker", async (userId) => (await svc.createBroker(db, userId, input)).id, "Corretora cadastrada.");
+  if (r.ok) refresh();
+  return r;
+}

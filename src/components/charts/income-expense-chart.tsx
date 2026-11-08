@@ -36,8 +36,8 @@ export function IncomeExpenseChart({ data }: { data: MonthPoint[] }) {
             <XAxis dataKey="month" tickFormatter={formatMonthShort} tickLine={false} axisLine={false} tick={{ fill: "var(--muted)", fontSize: 12 }} />
             <YAxis tickFormatter={(v: number) => compact.format(v)} tickLine={false} axisLine={false} width={44} tick={{ fill: "var(--muted)", fontSize: 12 }} />
             <Tooltip cursor={{ fill: "var(--surface-2)", opacity: 0.6 }} content={<ChartTooltip />} />
-            <Bar dataKey="income" name="Receitas" fill="var(--chart-income)" radius={[4, 4, 0, 0]} maxBarSize={28} />
-            <Bar dataKey="expense" name="Despesas" fill="var(--chart-expense)" radius={[4, 4, 0, 0]} maxBarSize={28} />
+            <Bar dataKey="income" name="Receitas" fill="var(--chart-income)" isAnimationActive={false} radius={[4, 4, 0, 0]} maxBarSize={28} />
+            <Bar dataKey="expense" name="Despesas" fill="var(--chart-expense)" isAnimationActive={false} radius={[4, 4, 0, 0]} maxBarSize={28} />
           </BarChart>
         </ResponsiveContainer>
       </div>

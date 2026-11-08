@@ -61,6 +61,7 @@ export function TransactionFiltersForm({
           <option value="INCOME">Entradas</option>
           <option value="TRANSFER">Transferências</option>
           <option value="ADJUSTMENT">Ajustes</option>
+          <option value="INVESTMENT">Investimentos</option>
         </Select>
       </div>
       <div>

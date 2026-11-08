@@ -4,16 +4,17 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeftRight, FileUp, Pencil, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ArrowLeftRight, FileUp, Pencil, SlidersHorizontal, Trash2, TrendingUp } from "lucide-react";
 import { Money, InstitutionBadge } from "@/components/money/money";
 import { ConfirmDialog } from "@/components/ui/sheet";
 import { formatDate } from "@/lib/dates";
 import { deleteTransactionAction } from "../actions";
 import { EditTransactionSheet, type CategoryOption, type EditableTransaction } from "./transaction-form";
+import { isInvestmentKind, KIND_LABEL, type TxKind } from "../domain/rules";
 
 export interface TxRowData {
   id: string;
-  kind: EditableTransaction["kind"];
+  kind: TxKind;
   amount: string; // com sinal
   date: string;
   description: string;
@@ -51,13 +52,18 @@ export function TransactionTable({ rows, categories, showAccount = true }: { row
                   <div className="min-w-0 flex-1 basis-[calc(100%-3.25rem)] sm:basis-0">
                     <p className="truncate font-medium">{r.description}</p>
                     <p className="truncate text-sm text-muted">
-                      {r.kind === "TRANSFER_OUT" && r.counterpart ? `Para ${r.counterpart.name}` : null}
-                      {r.kind === "TRANSFER_IN" && r.counterpart ? `De ${r.counterpart.name}` : null}
-                      {r.kind === "ADJUSTMENT" && r.description !== "Ajuste de saldo" ? "Ajuste de saldo" : null}
-                      {r.category ? (r.category.parentName ? `${r.category.parentName} › ${r.category.name}` : r.category.name) : r.kind === "INCOME" || r.kind === "EXPENSE" ? "Sem categoria" : null}
+                      {[
+                        r.kind === "TRANSFER_OUT" && r.counterpart ? `Para ${r.counterpart.name}` : null,
+                        r.kind === "TRANSFER_IN" && r.counterpart ? `De ${r.counterpart.name}` : null,
+                        r.kind === "ADJUSTMENT" && r.description !== "Ajuste de saldo" ? "Ajuste de saldo" : null,
+                        isInvestmentKind(r.kind) && !r.category ? KIND_LABEL[r.kind] : null,
+                        r.category ? (r.category.parentName ? `${r.category.parentName} › ${r.category.name}` : r.category.name) : r.kind === "INCOME" || r.kind === "EXPENSE" ? "Sem categoria" : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                       {showAccount ? (
                         <>
-                          {" · "}
+                          {r.kind === "ADJUSTMENT" && r.description === "Ajuste de saldo" ? "" : " · "}
                           <Link href={`/contas/${r.account.id}`} className="hover:underline">
                             {r.account.institution.name} {r.account.name}
                           </Link>
@@ -66,7 +72,12 @@ export function TransactionTable({ rows, categories, showAccount = true }: { row
                       {r.source === "IMPORT" ? " · importado" : null}
                     </p>
                   </div>
-                  <Money value={r.amount} currency={r.account.currency} signed tone={r.kind === "INCOME" || r.kind === "TRANSFER_IN" ? "auto" : "none"} className="ml-[3.25rem] font-medium sm:ml-0" />
+                  <Money value={r.amount} currency={r.account.currency} signed tone={r.kind === "INCOME" || r.kind === "TRANSFER_IN" || r.kind === "INVESTMENT_INCOME" ? "auto" : "none"} className="ml-[3.25rem] font-medium sm:ml-0" />
+                  {isInvestmentKind(r.kind) ? (
+                    <Link href="/investimentos/nacional" className="ml-auto grid h-8 place-items-center rounded-md px-2 text-xs text-muted hover:bg-surface-2 sm:ml-0" title="Gerado por uma operação de investimento: altere pela tela do ativo">
+                      Investimentos
+                    </Link>
+                  ) : (
                   <div className="ml-auto flex gap-1 sm:ml-0 sm:opacity-0 sm:transition-opacity sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
                     <button
                       type="button"
@@ -75,7 +86,7 @@ export function TransactionTable({ rows, categories, showAccount = true }: { row
                       onClick={() =>
                         setEditing({
                           id: r.id,
-                          kind: r.kind,
+                          kind: r.kind as EditableTransaction["kind"],
                           amountAbs: r.amount.replace("-", "").replace(".", ","),
                           date: r.date,
                           description: r.description,
@@ -96,6 +107,7 @@ export function TransactionTable({ rows, categories, showAccount = true }: { row
                       <Trash2 className="size-4" />
                     </button>
                   </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -130,6 +142,13 @@ export function TransactionTable({ rows, categories, showAccount = true }: { row
 }
 
 function KindMark({ row }: { row: TxRowData }) {
+  if (isInvestmentKind(row.kind)) {
+    return (
+      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brass-soft text-brass" title="Investimento">
+        <TrendingUp className="size-4" aria-hidden />
+      </span>
+    );
+  }
   if (row.kind === "TRANSFER_IN" || row.kind === "TRANSFER_OUT") {
     return (
       <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-2 text-muted" title="Transferência">
