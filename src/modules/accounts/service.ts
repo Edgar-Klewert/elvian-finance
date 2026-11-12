@@ -4,7 +4,7 @@ import { dateOnly, toIsoDate, todayIso } from "@/lib/dates";
 import { D, Decimal, parseMoneyInput } from "@/lib/money";
 import { Prisma } from "@/generated/prisma/client";
 import { adjustmentDelta } from "@/modules/transactions/domain/rules";
-import { INSTITUTION_SUGGESTIONS } from "./domain/catalog";
+import { BANK_SUGGESTIONS } from "./domain/catalog";
 import { accountInputSchema, accountUpdateSchema, adjustBalanceSchema, institutionInputSchema } from "./schemas";
 import type { z } from "zod";
 
@@ -19,13 +19,14 @@ export async function assertAccountOwned(db: Db, userId: string, accountId: stri
   return acc;
 }
 
+/** Bancos e instituições de conta. Corretoras ficam em Investimentos → Corretoras. */
 export async function listInstitutions(db: Db, userId: string) {
-  return db.institution.findMany({ where: { userId }, orderBy: { name: "asc" } });
+  return db.institution.findMany({ where: { userId, kind: { not: "BROKER" } }, orderBy: { name: "asc" } });
 }
 
 export async function createInstitution(db: Db, userId: string, raw: z.input<typeof institutionInputSchema>) {
   const input = institutionInputSchema.parse(raw);
-  const existing = await db.institution.findFirst({ where: { userId, name: { equals: input.name, mode: "insensitive" } } });
+  const existing = await db.institution.findFirst({ where: { userId, kind: input.kind, name: { equals: input.name, mode: "insensitive" } } });
   if (existing) return existing;
   return db.institution.create({ data: { userId, ...input } });
 }
@@ -105,19 +106,19 @@ export async function createAccount(db: Db, userId: string, raw: unknown) {
   return db.$transaction(async (tx) => {
     let institutionId = input.institutionId;
     if (institutionId) {
-      const inst = await tx.institution.findFirst({ where: { id: institutionId, userId } });
-      if (!inst) throw new AppError("NOT_FOUND", "Instituição não encontrada.", 404);
+      const inst = await tx.institution.findFirst({ where: { id: institutionId, userId, kind: { not: "BROKER" } } });
+      if (!inst) throw new AppError("NOT_FOUND", "Banco não encontrado.", 404);
     } else {
       const name = input.newInstitutionName.trim();
-      const existing = await tx.institution.findFirst({ where: { userId, name: { equals: name, mode: "insensitive" } } });
-      const suggestion = INSTITUTION_SUGGESTIONS.find((s) => s.name.toLowerCase() === name.toLowerCase());
+      const existing = await tx.institution.findFirst({ where: { userId, kind: { not: "BROKER" }, name: { equals: name, mode: "insensitive" } } });
+      const suggestion = BANK_SUGGESTIONS.find((s) => s.name.toLowerCase() === name.toLowerCase());
       const inst =
         existing ??
         (await tx.institution.create({
           data: {
             userId,
             name: suggestion?.name ?? name,
-            kind: suggestion?.kind ?? "BANK",
+            kind: "BANK",
             color: input.newInstitutionColor ?? suggestion?.color ?? "#5a6f74",
           },
         }));

@@ -4,7 +4,7 @@ import { ACCOUNT_TYPES, SUPPORTED_CURRENCIES } from "./domain/catalog";
 
 export const institutionInputSchema = z.object({
   name: z.string().trim().min(1, "Informe o nome").max(60),
-  kind: z.enum(["BANK", "BROKER", "BOTH", "OTHER"]).default("BANK"),
+  kind: z.enum(["BANK", "BROKER", "OTHER"]).default("BANK"),
   color: hexColor.default("#5a6f74"),
 });
 

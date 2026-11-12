@@ -71,3 +71,9 @@ export async function createBrokerAction(input: unknown) {
   if (r.ok) refresh();
   return r;
 }
+
+export async function renameBrokerAction(id: string, input: unknown) {
+  const r = await runAction("investment.broker.rename", (userId) => svc.renameBroker(db, userId, String(id), input), "Corretora renomeada.");
+  if (r.ok) refresh();
+  return r;
+}

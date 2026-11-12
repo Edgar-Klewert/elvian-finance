@@ -1,27 +1,30 @@
-/** Sugestões de instituições para agilizar o cadastro. Não limitam a lista: qualquer nome pode ser criado. */
-export const INSTITUTION_SUGGESTIONS: { name: string; color: string; kind: "BANK" | "BROKER" | "BOTH" }[] = [
-  { name: "Nubank", color: "#820ad1", kind: "BOTH" },
-  { name: "Itaú", color: "#ec7000", kind: "BOTH" },
-  { name: "Banco do Brasil", color: "#f6d200", kind: "BOTH" },
-  { name: "Inter", color: "#ff7a00", kind: "BOTH" },
-  { name: "C6 Bank", color: "#3a3a3a", kind: "BOTH" },
-  { name: "Bradesco", color: "#cc092f", kind: "BOTH" },
-  { name: "Santander", color: "#ec0000", kind: "BOTH" },
-  { name: "Caixa", color: "#005ca9", kind: "BANK" },
-  { name: "BTG Pactual", color: "#0d2e5c", kind: "BOTH" },
-  { name: "XP Investimentos", color: "#1d1d1b", kind: "BROKER" },
-  { name: "Rico", color: "#ff5a00", kind: "BROKER" },
-  { name: "Nu Invest", color: "#820ad1", kind: "BROKER" },
-  { name: "Clear", color: "#00a3e0", kind: "BROKER" },
-  { name: "Mercado Pago", color: "#00b1ea", kind: "BANK" },
-  { name: "PicPay", color: "#21c25e", kind: "BANK" },
-  { name: "Sicoob", color: "#003641", kind: "BANK" },
-  { name: "Sicredi", color: "#3fa110", kind: "BANK" },
-  { name: "Interactive Brokers", color: "#d81222", kind: "BROKER" },
-  { name: "Avenue", color: "#1e2b4b", kind: "BROKER" },
-  { name: "Charles Schwab", color: "#00a0df", kind: "BROKER" },
-  { name: "Wise", color: "#9fe870", kind: "BANK" },
-];
+/**
+ * Sugestões de bancos (onde ficam as contas). Corretoras são outro cadastro, em Investimentos,
+ * mesmo quando pertencem ao mesmo grupo (ex.: Nubank é banco; Nu Invest é corretora).
+ * Não limitam a lista: qualquer nome pode ser criado.
+ */
+export const BANK_SUGGESTIONS: { name: string; color: string }[] = [
+  { name: "Nubank", color: "#820ad1" },
+  { name: "Itaú", color: "#ec7000" },
+  { name: "Banco do Brasil", color: "#f6d200" },
+  { name: "Inter", color: "#ff7a00" },
+  { name: "C6 Bank", color: "#3a3a3a" },
+  { name: "Bradesco", color: "#cc092f" },
+  { name: "Santander", color: "#ec0000" },
+  { name: "Caixa", color: "#005ca9" },
+  { name: "BTG Pactual", color: "#0d2e5c" },
+  { name: "Mercado Pago", color: "#00b1ea" },
+  { name: "PicPay", color: "#21c25e" },
+  { name: "Sicoob", color: "#003641" },
+  { name: "Sicredi", color: "#3fa110" },
+  { name: "Banrisul", color: "#0055a4" },
+  { name: "Banco Pan", color: "#00a0e1" },
+  { name: "Neon", color: "#00e1ff" },
+  { name: "Next", color: "#00ff5f" },
+  { name: "Nomad", color: "#ffcc00" },
+  { name: "Wise", color: "#9fe870" },
+  { name: "Inter Global", color: "#ff7a00" },
+]
 
 export const ACCOUNT_TYPES = ["CHECKING", "SAVINGS", "PAYMENT", "INVESTMENT_CASH", "CASH", "OTHER"] as const;
 export type AccountTypeValue = (typeof ACCOUNT_TYPES)[number];
@@ -37,7 +40,7 @@ export const ACCOUNT_TYPE_LABEL: Record<AccountTypeValue, string> = {
 
 export const SUPPORTED_CURRENCIES = ["BRL", "USD", "EUR", "GBP", "CHF", "CAD", "JPY"] as const;
 
-export const INSTITUTION_KIND_LABEL = { BANK: "Banco", BROKER: "Corretora", BOTH: "Banco e corretora", OTHER: "Outra" } as const;
+export const INSTITUTION_KIND_LABEL = { BANK: "Banco", BROKER: "Corretora", BOTH: "Banco e corretora (legado)", OTHER: "Outra" } as const;
 
 const STOPWORDS = new Set(["de", "da", "do", "das", "dos", "e"]);
 

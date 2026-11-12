@@ -140,3 +140,38 @@ describe("propriedade e provedores", () => {
     expect(await db.priceQuote.count()).toBe(0);
   });
 });
+
+describe("bancos e corretoras são cadastros separados", () => {
+  it("banco não aparece como corretora e não pode ser usado como custódia", async () => {
+    const acc = await accounts.createAccount(db, userId, { newInstitutionName: "Nubank", name: "Conta", type: "CHECKING", currency: "BRL", openingBalance: "0", openingDate: "2026-01-01" });
+    const bank = await db.institution.findFirstOrThrow({ where: { id: acc.institutionId } });
+    expect(bank.kind).toBe("BANK");
+    expect(await inv.listBrokers(db, userId)).toHaveLength(0);
+    await expect(inv.recordOperation(db, userId, { newAsset: petr, brokerId: bank.id, type: "BUY", date: "2026-01-10", quantity: "1", unitPrice: "1" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+
+    // Nu Invest (corretora) é outro cadastro; com cor da sugestão
+    await inv.recordOperation(db, userId, { newAsset: petr, newBrokerName: "nu invest", type: "BUY", date: "2026-01-10", quantity: "1", unitPrice: "1" });
+    const brokers = await inv.listBrokers(db, userId);
+    expect(brokers.map((b) => [b.name, b.kind, b.color])).toEqual([["Nu Invest", "BROKER", "#820ad1"]]);
+    expect((await accounts.listInstitutions(db, userId)).map((i) => i.name)).toEqual(["Nubank"]);
+  });
+
+  it("mesmo nome pode existir como banco e como corretora (ex.: Nomad)", async () => {
+    await accounts.createAccount(db, userId, { newInstitutionName: "Nomad", name: "Conta em dólar", type: "PAYMENT", currency: "USD", openingBalance: "100", openingDate: "2026-01-01" });
+    await inv.recordOperation(db, userId, { newAsset: aapl, newBrokerName: "Nomad", type: "BUY", date: "2026-01-10", quantity: "1", unitPrice: "200", fxRate: "5" });
+    const all = await db.institution.findMany({ where: { userId, name: "Nomad" }, orderBy: { kind: "asc" } });
+    expect(all.map((i) => i.kind)).toEqual(["BANK", "BROKER"]);
+  });
+});
+
+describe("renomear corretora", () => {
+  it("renomeia, aplica a cor da sugestão e recusa duplicado", async () => {
+    await inv.recordOperation(db, userId, { newAsset: petr, newBrokerName: "Itaú", type: "BUY", date: "2026-01-10", quantity: "1", unitPrice: "1" });
+    await inv.recordOperation(db, userId, { newAsset: aapl, newBrokerName: "Nomad", type: "BUY", date: "2026-01-10", quantity: "1", unitPrice: "1", fxRate: "5" });
+    const itau = (await inv.listBrokers(db, userId)).find((b) => b.name === "Itaú")!;
+    await inv.renameBroker(db, userId, itau.id, { name: "itaú corretora" });
+    expect((await db.institution.findUniqueOrThrow({ where: { id: itau.id } })).name).toBe("Itaú Corretora");
+    await expect(inv.renameBroker(db, userId, itau.id, { name: "Nomad" })).rejects.toMatchObject({ code: "DUPLICATE" });
+    await expect(inv.renameBroker(db, otherId, itau.id, { name: "X" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+});

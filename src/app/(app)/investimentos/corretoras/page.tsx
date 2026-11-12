@@ -6,6 +6,7 @@ import { Decimal } from "@/lib/money";
 import { requireSession } from "@/modules/auth";
 import { getPortfolio, listBrokers } from "@/modules/investments/service";
 import { AddBrokerForm } from "@/modules/investments/ui/add-broker-form";
+import { BrokerName } from "@/modules/investments/ui/rename-broker";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { InstitutionBadge, Money } from "@/components/money/money";
@@ -42,7 +43,7 @@ export default async function BrokersPage() {
                 <li key={b.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
                   <InstitutionBadge name={b.name} color={b.color} />
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium">{b.name}</p>
+                    <BrokerName id={b.id} name={b.name} />
                     <p className="text-sm text-muted">
                       {s?.positions ? `${s.positions} posição(ões) aberta(s)` : "Sem posições abertas"}
                       {s?.atCost ? ` · ${s.atCost} pelo custo` : ""}
@@ -69,7 +70,7 @@ export default async function BrokersPage() {
         )}
         <section className="self-start rounded-lg border border-border bg-surface p-5">
           <h2 className="mb-1 font-semibold">Adicionar corretora</h2>
-          <p className="mb-4 text-sm text-muted">Escolha uma sugestão ou digite qualquer nome. Bancos que também são corretoras podem ser reaproveitados.</p>
+          <p className="mb-4 text-sm text-muted">Escolha uma sugestão ou digite qualquer nome. Bancos ficam em Contas: se a corretora é do mesmo grupo de um banco, cadastre-a pelo nome da corretora (ex.: Nu Invest, Inter Invest).</p>
           <AddBrokerForm />
           <p className="mt-4 text-sm text-muted">
             Ver carteira:{" "}

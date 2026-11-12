@@ -6,7 +6,7 @@ import { logger } from "@/lib/logger";
 import { Prisma } from "@/generated/prisma/client";
 import { quoteProviderFor, fxProviderFor, QUOTE_PROVIDERS } from "@/integrations/registry";
 import type { AssetRef } from "@/integrations/contracts/quotes";
-import { ASSET_CATEGORIES, INCOME_TYPES, isValuedByTotal, OPERATION_LABEL, type AssetCategoryValue, type OperationTypeValue } from "./domain/catalog";
+import { ASSET_CATEGORIES, BROKER_SUGGESTIONS, INCOME_TYPES, isValuedByTotal, OPERATION_LABEL, type AssetCategoryValue, type OperationTypeValue } from "./domain/catalog";
 import { computePosition, PositionError, valuePosition, yieldOnCost, type OperationInput as CalcOp, type PositionState } from "./domain/position";
 import { isStale, type QuoteKindValue } from "./domain/quote-freshness";
 import { brokerSchema, manualPriceSchema, noteSchema, operationInputSchema } from "./schemas";
@@ -18,20 +18,26 @@ const num = (v: string | null) => (v === null ? null : parseMoneyInput(v)!);
 // Corretoras (instituições do tipo corretora)
 // ---------------------------------------------------------------------------
 
+/** Somente corretoras. Bancos ficam em Contas, mesmo que sejam do mesmo grupo. */
 export async function listBrokers(db: Db, userId: string) {
-  return db.institution.findMany({
-    where: { userId, OR: [{ kind: { in: ["BROKER", "BOTH"] } }, { positions: { some: {} } }] },
-    orderBy: { name: "asc" },
-  });
+  return db.institution.findMany({ where: { userId, kind: "BROKER" }, orderBy: { name: "asc" } });
 }
 
 async function findOrCreateBroker(tx: Prisma.TransactionClient, userId: string, name: string) {
-  const existing = await tx.institution.findFirst({ where: { userId, name: { equals: name, mode: "insensitive" } } });
-  if (existing) {
-    if (existing.kind === "BANK") await tx.institution.update({ where: { id: existing.id }, data: { kind: "BOTH" } });
-    return existing;
-  }
-  return tx.institution.create({ data: { userId, name, kind: "BROKER" } });
+  const existing = await tx.institution.findFirst({ where: { userId, kind: "BROKER", name: { equals: name, mode: "insensitive" } } });
+  if (existing) return existing;
+  const suggestion = BROKER_SUGGESTIONS.find((b) => b.name.toLowerCase() === name.toLowerCase());
+  return tx.institution.create({ data: { userId, name: suggestion?.name ?? name, kind: "BROKER", color: suggestion?.color ?? "#5a6f74" } });
+}
+
+export async function renameBroker(db: Db, userId: string, id: string, raw: unknown) {
+  const { name } = brokerSchema.parse(raw);
+  const broker = await db.institution.findFirst({ where: { id, userId, kind: "BROKER" } });
+  if (!broker) throw new AppError("NOT_FOUND", "Corretora não encontrada.", 404);
+  const dup = await db.institution.findFirst({ where: { userId, kind: "BROKER", name: { equals: name, mode: "insensitive" }, NOT: { id } } });
+  if (dup) throw new AppError("DUPLICATE", "Já existe uma corretora com esse nome.");
+  const suggestion = BROKER_SUGGESTIONS.find((b) => b.name.toLowerCase() === name.toLowerCase());
+  await db.institution.update({ where: { id }, data: { name: suggestion?.name ?? name, ...(suggestion ? { color: suggestion.color } : {}) } });
 }
 
 export async function createBroker(db: Db, userId: string, raw: unknown) {
@@ -174,7 +180,7 @@ export async function recordOperation(db: Db, userId: string, raw: unknown) {
       }
       let brokerId = input.brokerId;
       if (brokerId) {
-        if (!(await tx.institution.findFirst({ where: { id: brokerId, userId } }))) throw new AppError("NOT_FOUND", "Corretora não encontrada.", 404);
+        if (!(await tx.institution.findFirst({ where: { id: brokerId, userId, kind: "BROKER" } }))) throw new AppError("NOT_FOUND", "Corretora não encontrada.", 404);
       } else {
         brokerId = (await findOrCreateBroker(tx, userId, input.newBrokerName!)).id;
       }

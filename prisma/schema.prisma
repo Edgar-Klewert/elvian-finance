@@ -138,6 +138,8 @@ model RateLimitBucket {
 // Etapa 2 — Contas e movimentações
 // =====================================================================
 
+/// BANK = onde ficam contas; BROKER = custódia de investimentos. São cadastros separados
+/// mesmo dentro do mesmo grupo (Nubank ≠ Nu Invest). BOTH é legado e não é mais usado.
 enum InstitutionKind {
   BANK
   BROKER
@@ -186,7 +188,7 @@ model Institution {
   accounts  Account[]
   positions Position[]
 
-  @@unique([userId, name])
+  @@unique([userId, kind, name])
 }
 
 model Account {

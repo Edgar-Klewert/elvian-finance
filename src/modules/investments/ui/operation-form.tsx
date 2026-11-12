@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Sheet } from "@/components/ui/sheet";
 import { FormMessage } from "@/components/ui/form-message";
 import { formatMoney, parseMoneyInput } from "@/lib/money";
-import { ASSET_CATEGORIES, BROKER_SUGGESTIONS, categoriesFor, GROUP_LABEL, INTL_CURRENCIES, isValuedByTotal, OPERATION_LABEL, OPERATION_TYPES, type AssetCategoryValue, type OperationTypeValue } from "../domain/catalog";
+import { ASSET_CATEGORIES, brokerSuggestionsFor, categoriesFor, GROUP_LABEL, INTL_CURRENCIES, isValuedByTotal, OPERATION_LABEL, OPERATION_TYPES, type AssetCategoryValue, type OperationTypeValue } from "../domain/catalog";
 import { operationInputSchema } from "../schemas";
 import { fetchFxAction, recordOperationAction } from "../actions";
 
@@ -315,10 +315,10 @@ function OperationForm({
           </Field>
           {v.brokerChoice === NEW || !brokers.length ? (
             <Field label="Nome da corretora" htmlFor="newBrokerName" error={errors.newBrokerName?.message}>
-              <Input id="newBrokerName" list="broker-suggestions" autoComplete="off" placeholder="Ex.: XP Investimentos" {...register("newBrokerName")} />
+              <Input id="newBrokerName" list="broker-suggestions" autoComplete="off" placeholder={market === "INTL" ? "Ex.: Nomad, Avenue" : "Ex.: XP Investimentos, Nu Invest"} {...register("newBrokerName")} />
               <datalist id="broker-suggestions">
-                {BROKER_SUGGESTIONS.map((b) => (
-                  <option key={b} value={b} />
+                {brokerSuggestionsFor(market).map((b) => (
+                  <option key={b.name} value={b.name} />
                 ))}
               </datalist>
             </Field>

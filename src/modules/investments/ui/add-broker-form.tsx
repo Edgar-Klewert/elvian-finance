@@ -33,7 +33,7 @@ export function AddBrokerForm() {
       <Input id="broker-name" list="broker-list" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: XP Investimentos" maxLength={60} />
       <datalist id="broker-list">
         {BROKER_SUGGESTIONS.map((b) => (
-          <option key={b} value={b} />
+          <option key={b.name} value={b.name} />
         ))}
       </datalist>
       <Button type="submit" variant="outline" disabled={pending || !name.trim()}>

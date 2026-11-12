@@ -15,7 +15,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { FormMessage } from "@/components/ui/form-message";
 import { accountInputSchema, type AccountInput } from "../schemas";
 import type { z } from "zod";
-import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABEL, INSTITUTION_SUGGESTIONS, SUPPORTED_CURRENCIES } from "../domain/catalog";
+import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABEL, BANK_SUGGESTIONS, SUPPORTED_CURRENCIES } from "../domain/catalog";
 import { createAccountAction } from "../actions";
 
 const NEW = "__new__";
@@ -98,28 +98,28 @@ function AccountForm({ institutions, today, onDone }: { institutions: { id: stri
       {serverError ? <FormMessage tone="error">{serverError}</FormMessage> : null}
 
       {institutions.length > 0 ? (
-        <Field label="Instituição" htmlFor="institutionId" error={errors.institutionId?.message}>
+        <Field label="Banco" htmlFor="institutionId" error={errors.institutionId?.message}>
           <Select id="institutionId" {...register("institutionId")}>
             {institutions.map((i) => (
               <option key={i.id} value={i.id}>
                 {i.name}
               </option>
             ))}
-            <option value={NEW}>+ Nova instituição…</option>
+            <option value={NEW}>+ Novo banco…</option>
           </Select>
         </Field>
       ) : null}
 
       {isNew ? (
         <Field
-          label={institutions.length ? "Nome da nova instituição" : "Instituição"}
+          label={institutions.length ? "Nome do novo banco" : "Banco ou instituição"}
           htmlFor="newInstitutionName"
           error={errors.newInstitutionName?.message ?? (institutions.length === 0 ? errors.institutionId?.message : undefined)}
-          hint="Escolha uma sugestão ou digite qualquer nome."
+          hint="Escolha uma sugestão ou digite qualquer nome. Corretoras são cadastradas em Investimentos."
         >
           <Input id="newInstitutionName" list="inst-suggestions" autoComplete="off" placeholder="Ex.: Nubank" {...register("newInstitutionName")} />
           <datalist id="inst-suggestions">
-            {INSTITUTION_SUGGESTIONS.map((s) => (
+            {BANK_SUGGESTIONS.map((s) => (
               <option key={s.name} value={s.name} />
             ))}
           </datalist>

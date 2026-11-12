@@ -67,4 +67,46 @@ export const INCOME_TYPES = new Set<OperationTypeValue>(["DIVIDEND", "JCP", "INT
 
 export const INTL_CURRENCIES = ["USD", "EUR", "GBP", "CHF", "CAD", "JPY", "AUD", "BRL"] as const;
 
-export const BROKER_SUGGESTIONS = ["XP Investimentos", "Rico", "BTG Pactual", "Nu Invest", "Inter", "Clear", "Itaú", "Bradesco", "Interactive Brokers", "Avenue", "Charles Schwab", "Binance", "Mercado Bitcoin"];
+/**
+ * Sugestões de corretoras (custódia de investimentos). Separadas dos bancos:
+ * ex.: Nu Invest (corretora) ≠ Nubank (banco); Inter Invest ≠ Inter.
+ */
+export const BROKER_SUGGESTIONS: { name: string; color: string; region: "BR" | "INTL" | "CRYPTO" }[] = [
+  { name: "XP Investimentos", color: "#1d1d1b", region: "BR" },
+  { name: "Rico", color: "#ff5a00", region: "BR" },
+  { name: "Clear", color: "#00a3e0", region: "BR" },
+  { name: "BTG Pactual Investimentos", color: "#0d2e5c", region: "BR" },
+  { name: "Nu Invest", color: "#820ad1", region: "BR" },
+  { name: "Inter Invest", color: "#ff7a00", region: "BR" },
+  { name: "Itaú Corretora", color: "#ec7000", region: "BR" },
+  { name: "Íon (Itaú)", color: "#ec7000", region: "BR" },
+  { name: "Bradesco Corretora", color: "#cc092f", region: "BR" },
+  { name: "Ágora Investimentos", color: "#cc092f", region: "BR" },
+  { name: "Santander Corretora", color: "#ec0000", region: "BR" },
+  { name: "BB Investimentos", color: "#f6d200", region: "BR" },
+  { name: "C6 Invest", color: "#3a3a3a", region: "BR" },
+  { name: "Toro Investimentos", color: "#12b886", region: "BR" },
+  { name: "Genial Investimentos", color: "#0a2b5a", region: "BR" },
+  { name: "Órama", color: "#1f4bd8", region: "BR" },
+  { name: "Warren", color: "#e5004c", region: "BR" },
+  { name: "Mercado Pago Investimentos", color: "#00b1ea", region: "BR" },
+  { name: "Tesouro Direto", color: "#1f5f8b", region: "BR" },
+  { name: "Nomad", color: "#ffcc00", region: "INTL" },
+  { name: "Avenue", color: "#1e2b4b", region: "INTL" },
+  { name: "Inter Global Investimentos", color: "#ff7a00", region: "INTL" },
+  { name: "XP Internacional", color: "#1d1d1b", region: "INTL" },
+  { name: "BTG Pactual Internacional", color: "#0d2e5c", region: "INTL" },
+  { name: "Interactive Brokers", color: "#d81222", region: "INTL" },
+  { name: "Charles Schwab", color: "#00a0df", region: "INTL" },
+  { name: "Passfolio", color: "#5b4bdb", region: "INTL" },
+  { name: "Binance", color: "#f0b90b", region: "CRYPTO" },
+  { name: "Mercado Bitcoin", color: "#ff6b00", region: "CRYPTO" },
+  { name: "Foxbit", color: "#ff7a1a", region: "CRYPTO" },
+  { name: "Coinbase", color: "#0052ff", region: "CRYPTO" },
+];
+
+/** Sugestões na ordem mais útil para o mercado da tela (exterior primeiro na aba internacional). */
+export function brokerSuggestionsFor(market?: MarketValue) {
+  if (market === "INTL") return [...BROKER_SUGGESTIONS.filter((b) => b.region !== "BR"), ...BROKER_SUGGESTIONS.filter((b) => b.region === "BR")];
+  return BROKER_SUGGESTIONS;
+}
