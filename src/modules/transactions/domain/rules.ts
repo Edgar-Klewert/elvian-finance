@@ -1,6 +1,6 @@
 import { D, Decimal, sum, type DecimalLike } from "@/lib/money";
 
-export const TRANSACTION_KINDS = ["INCOME", "EXPENSE", "TRANSFER_OUT", "TRANSFER_IN", "ADJUSTMENT", "INVESTMENT_OUT", "INVESTMENT_IN", "INVESTMENT_INCOME"] as const;
+export const TRANSACTION_KINDS = ["INCOME", "EXPENSE", "TRANSFER_OUT", "TRANSFER_IN", "ADJUSTMENT", "INVESTMENT_OUT", "INVESTMENT_IN", "INVESTMENT_INCOME", "CARD_PAYMENT", "DEBT_PAYMENT"] as const;
 export type TxKind = (typeof TRANSACTION_KINDS)[number];
 
 export const KIND_LABEL: Record<TxKind, string> = {
@@ -12,6 +12,20 @@ export const KIND_LABEL: Record<TxKind, string> = {
   INVESTMENT_OUT: "Aplicação em investimento",
   INVESTMENT_IN: "Resgate de investimento",
   INVESTMENT_INCOME: "Provento de investimento",
+  CARD_PAYMENT: "Pagamento de fatura",
+  DEBT_PAYMENT: "Pagamento de dívida",
+};
+
+/** Lançamentos gerados por outro módulo (investimentos, cartões, dívidas): editados só na origem. */
+export const isLinkedKind = (k: TxKind) => k === "INVESTMENT_OUT" || k === "INVESTMENT_IN" || k === "INVESTMENT_INCOME" || k === "CARD_PAYMENT" || k === "DEBT_PAYMENT";
+
+/** Para onde levar o usuário para alterar um lançamento vinculado. */
+export const LINKED_ORIGIN: Partial<Record<TxKind, { href: string; label: string }>> = {
+  INVESTMENT_OUT: { href: "/investimentos/nacional", label: "Investimentos" },
+  INVESTMENT_IN: { href: "/investimentos/nacional", label: "Investimentos" },
+  INVESTMENT_INCOME: { href: "/investimentos/proventos", label: "Investimentos" },
+  CARD_PAYMENT: { href: "/cartoes", label: "Cartões" },
+  DEBT_PAYMENT: { href: "/dividas", label: "Dívidas" },
 };
 
 /** Lançamentos gerados por operações de investimento: editados só pela tela de investimentos. */

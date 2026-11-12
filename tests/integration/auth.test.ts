@@ -11,7 +11,7 @@ const PASSWORD = "Senha-Forte-De-Teste-1";
 const meta = (ip = "198.51.100.7") => ({ ip, userAgent: "Mozilla/5.0 (Windows NT 10.0) Chrome/130" });
 
 async function reset() {
-  await db.$executeRawUnsafe('TRUNCATE "AssetNote", "PriceQuote", "InvestmentOperation", "Position", "Asset", "FxRate", "Transaction", "ImportBatch", "Account", "Institution", "Category", "AuditLog", "RecoveryCode", "Session", "UserSettings", "RateLimitBucket", "User" CASCADE');
+  await db.$executeRawUnsafe('TRUNCATE "DebtEntry", "Debt", "InvoicePayment", "CardInstallment", "CardPurchase", "CreditCard", "AssetNote", "PriceQuote", "InvestmentOperation", "Position", "Asset", "FxRate", "Transaction", "ImportBatch", "Account", "Institution", "Category", "AuditLog", "RecoveryCode", "Session", "UserSettings", "RateLimitBucket", "User" CASCADE');
 }
 
 beforeEach(async () => {

@@ -11,8 +11,8 @@ Arquitetura completa: [`docs/architecture.md`](docs/architecture.md) · Seguran�
 | 1. Fundação | Stack, banco, autenticação, layout, migrations, Docker | ✅ concluída |
 | 2. Contas e movimentações | Instituições, contas, lançamentos, transferências, ajustes, categorias, filtros, importação/exportação CSV | ✅ concluída |
 | 3. Investimentos | Corretoras, ativos BR/exterior, operações, preço médio, posições por custódia, proventos, notas, cotações (brapi/Twelve Data/manual), câmbio PTAX | ✅ concluída |
-| 4. Cartões e dívidas | Faturas, parcelamentos, amortizações | próxima |
-| 5. Dashboard | Patrimônio, gráficos, benchmarks, alertas | — |
+| 4. Cartões e dívidas | Cartões, compras parceladas, ciclo e status de faturas, pagamentos sem duplicar despesa, limite; dívidas com juros × amortização, ajustes, evolução; alertas | ✅ concluída |
+| 5. Dashboard | Patrimônio, gráficos, benchmarks, alertas | próxima |
 | 6. Produção | Backups criptografados, E2E, hospedagem | — |
 
 ## Requisitos

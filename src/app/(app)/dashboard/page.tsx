@@ -7,6 +7,11 @@ import { requireSession } from "@/modules/auth";
 import { listAccountsWithBalances, listInstitutions, totalsByCurrency } from "@/modules/accounts/service";
 import { incomeExpenseSummary, recentTransactions } from "@/modules/transactions/service";
 import { getPortfolio } from "@/modules/investments/service";
+import { cardAlerts, cardsLiability, listCards } from "@/modules/cards/service";
+import { debtAlerts, debtsLiability } from "@/modules/debts/service";
+import { AlertTriangle, CalendarClock } from "lucide-react";
+import { Decimal } from "@/lib/money";
+import { formatDate } from "@/lib/dates";
 import { loadFormOptions, serializeRows } from "@/modules/transactions/page-data";
 import { NewAccountButton } from "@/modules/accounts/ui/account-form";
 import { NewTransactionButton } from "@/modules/transactions/ui/transaction-form";
@@ -29,20 +34,23 @@ export default async function DashboardPage() {
     loadFormOptions(user.id),
     getPortfolio(db, user.id),
   ]);
+  const [cardDebt, debtTotal, cards, cAlerts, dAlerts] = await Promise.all([cardsLiability(db, user.id), debtsLiability(db, user.id), listCards(db, user.id), cardAlerts(db, user.id), debtAlerts(db, user.id)]);
+  const invoicesToPay = cards.reduce((a, c) => a.plus(c.toPay), new Decimal(0));
+  const liabilities = cardDebt.plus(debtTotal);
   const invested = portfolio.totals.valueBRL;
   const hasInvestments = portfolio.rows.length > 0;
   const totals = totalsByCurrency(accounts);
   const brl = totals.find((t) => t.currency === "BRL");
   const others = totals.filter((t) => t.currency !== "BRL");
-  const hasAccounts = accounts.length > 0 || hasInvestments;
-  const netWorth = (brl?.total ?? invested.minus(invested)).plus(invested);
+  const hasAccounts = accounts.length > 0 || hasInvestments || cards.length > 0 || debtTotal.gt(0);
+  const netWorth = (brl?.total ?? new Decimal(0)).plus(invested).minus(liabilities);
   const m = summary.current;
 
   const steps = [
     { title: "Cadastre suas contas", body: "Bancos e saldos iniciais. É a base do patrimônio.", href: "/contas", done: hasAccounts, stage: null },
     { title: "Registre movimentações", body: "Lance entradas e saídas ou importe um extrato em CSV.", href: "/movimentacoes", done: recent.length > 0, stage: null },
     { title: "Registre seus investimentos", body: "Corretoras, ativos e operações no Brasil e no exterior.", href: "/investimentos/nacional", done: hasInvestments, stage: null },
-    { title: "Adicione cartões e dívidas", body: "Faturas, parcelamentos e saldos devedores entram nos passivos.", href: "/cartoes", done: false, stage: "Etapa 4" },
+    { title: "Adicione cartões e dívidas", body: "Faturas, parcelamentos e saldos devedores entram nos passivos.", href: "/cartoes", done: cards.length > 0 || debtTotal.gt(0), stage: null },
   ];
 
   return (
@@ -60,7 +68,7 @@ export default async function DashboardPage() {
         )}
         <p className="max-w-[65ch] text-muted">
           {hasAccounts
-            ? `Contas em reais${hasInvestments ? " + investimentos" : ""}. Cartões e dívidas entram no cálculo na Etapa 4.${portfolio.totals.positionsAtCost ? ` ${portfolio.totals.positionsAtCost} investimento(s) sem cotação somado(s) pelo custo.` : ""}`
+            ? `Ativos (contas em reais + investimentos) menos passivos (cartões, incluindo parcelas futuras, e dívidas).${portfolio.totals.positionsAtCost ? ` ${portfolio.totals.positionsAtCost} investimento(s) sem cotação somado(s) pelo custo.` : ""}`
             : "Ainda não há dados. O valor aparece assim que houver contas cadastradas — nada é estimado."}
           {others.length ? ` Contas em ${others.map((o) => o.currency).join(", ")} aparecem em Contas até haver câmbio.` : ""}
         </p>
@@ -72,12 +80,50 @@ export default async function DashboardPage() {
       </section>
 
       {hasAccounts ? (
-        <section aria-label={`Resumo de ${formatMonthLong(month)}`} className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2 lg:grid-cols-5">
-          <Kpi label="Em contas" value={brl?.total.toFixed(2) ?? "0"} href="/contas" />
-          <Kpi label="Investido" value={invested.toFixed(2)} href="/investimentos/nacional" />
-          <Kpi label={`Receitas em ${formatMonthName(month)}`} value={m.income.toFixed(2)} href="/receitas-despesas" />
-          <Kpi label={`Despesas em ${formatMonthName(month)}`} value={m.expense.toFixed(2)} href="/receitas-despesas" />
-          <Kpi label="Resultado do mês" value={m.result.toFixed(2)} signed href="/receitas-despesas" />
+        <div className="grid gap-4">
+          <section aria-label="Patrimônio" className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
+            <Kpi label="Em contas" value={brl?.total.toFixed(2) ?? "0"} href="/contas" />
+            <Kpi label="Investido" value={invested.toFixed(2)} href="/investimentos/nacional" />
+            <Kpi label="Faturas a pagar" value={invoicesToPay.toFixed(2)} href="/cartoes" />
+            <Kpi label="Dívidas" value={debtTotal.toFixed(2)} href="/dividas" />
+          </section>
+          <section aria-label={`Resumo de ${formatMonthLong(month)}`} className="grid gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-3">
+            <Kpi label={`Receitas em ${formatMonthName(month)}`} value={m.income.toFixed(2)} href="/receitas-despesas" />
+            <Kpi label={`Despesas em ${formatMonthName(month)}`} value={m.expense.toFixed(2)} href="/receitas-despesas" />
+            <Kpi label="Resultado do mês" value={m.result.toFixed(2)} signed href="/receitas-despesas" />
+          </section>
+        </div>
+      ) : null}
+
+      {cAlerts.length || dAlerts.length ? (
+        <section aria-labelledby="alertas" className="rounded-lg border border-border bg-surface">
+          <h2 id="alertas" className="border-b border-border px-5 py-3 text-[15px] font-semibold">
+            Alertas
+          </h2>
+          <ul className="divide-y divide-border">
+            {cAlerts.map((a) => (
+              <li key={`${a.cardId}-${a.month}`}>
+                <Link href={`/cartoes/${a.cardId}?fatura=${a.month}`} className="flex items-center gap-3 px-5 py-3 text-sm hover:bg-surface-2/60">
+                  {a.kind === "OVERDUE" ? <AlertTriangle className="size-4 shrink-0 text-negative" aria-hidden /> : <CalendarClock className="size-4 shrink-0 text-brass" aria-hidden />}
+                  <span className="flex-1">
+                    {a.kind === "OVERDUE" ? "Fatura vencida" : "Fatura vence em breve"}: {a.cardName}, vencimento {formatDate(a.due)}
+                  </span>
+                  <Money value={a.remaining} className="font-medium" />
+                </Link>
+              </li>
+            ))}
+            {dAlerts.map((a) => (
+              <li key={a.id}>
+                <Link href={`/dividas/${a.id}`} className="flex items-center gap-3 px-5 py-3 text-sm hover:bg-surface-2/60">
+                  <CalendarClock className="size-4 shrink-0 text-brass" aria-hidden />
+                  <span className="flex-1">
+                    Parcela de {a.name} vence em {formatDate(a.due)}
+                  </span>
+                  {a.amount ? <Money value={a.amount} className="font-medium" /> : null}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
       ) : null}
 

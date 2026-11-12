@@ -53,7 +53,7 @@ export const transactionFiltersSchema = z.object({
   accountId: z.string().max(40).optional(),
   institutionId: z.string().max(40).optional(),
   categoryId: z.string().max(40).optional(),
-  kind: z.enum(["INCOME", "EXPENSE", "TRANSFER", "ADJUSTMENT", "INVESTMENT"]).optional().catch(undefined),
+  kind: z.enum(["INCOME", "EXPENSE", "TRANSFER", "ADJUSTMENT", "INVESTMENT", "PAYMENTS"]).optional().catch(undefined),
   min: z.string().max(30).optional(),
   max: z.string().max(30).optional(),
   q: z.string().trim().max(100).optional(),

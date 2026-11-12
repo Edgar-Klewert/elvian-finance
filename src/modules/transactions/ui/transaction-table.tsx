@@ -4,13 +4,13 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeftRight, FileUp, Pencil, SlidersHorizontal, Trash2, TrendingUp } from "lucide-react";
+import { ArrowLeftRight, CreditCard, FileUp, Pencil, Scale, SlidersHorizontal, Trash2, TrendingUp } from "lucide-react";
 import { Money, InstitutionBadge } from "@/components/money/money";
 import { ConfirmDialog } from "@/components/ui/sheet";
 import { formatDate } from "@/lib/dates";
 import { deleteTransactionAction } from "../actions";
 import { EditTransactionSheet, type CategoryOption, type EditableTransaction } from "./transaction-form";
-import { isInvestmentKind, KIND_LABEL, type TxKind } from "../domain/rules";
+import { isInvestmentKind, isLinkedKind, KIND_LABEL, LINKED_ORIGIN, type TxKind } from "../domain/rules";
 
 export interface TxRowData {
   id: string;
@@ -56,7 +56,7 @@ export function TransactionTable({ rows, categories, showAccount = true }: { row
                         r.kind === "TRANSFER_OUT" && r.counterpart ? `Para ${r.counterpart.name}` : null,
                         r.kind === "TRANSFER_IN" && r.counterpart ? `De ${r.counterpart.name}` : null,
                         r.kind === "ADJUSTMENT" && r.description !== "Ajuste de saldo" ? "Ajuste de saldo" : null,
-                        isInvestmentKind(r.kind) && !r.category ? KIND_LABEL[r.kind] : null,
+                        isLinkedKind(r.kind) && !r.category ? KIND_LABEL[r.kind] : null,
                         r.category ? (r.category.parentName ? `${r.category.parentName} › ${r.category.name}` : r.category.name) : r.kind === "INCOME" || r.kind === "EXPENSE" ? "Sem categoria" : null,
                       ]
                         .filter(Boolean)
@@ -73,9 +73,9 @@ export function TransactionTable({ rows, categories, showAccount = true }: { row
                     </p>
                   </div>
                   <Money value={r.amount} currency={r.account.currency} signed tone={r.kind === "INCOME" || r.kind === "TRANSFER_IN" || r.kind === "INVESTMENT_INCOME" ? "auto" : "none"} className="ml-[3.25rem] font-medium sm:ml-0" />
-                  {isInvestmentKind(r.kind) ? (
-                    <Link href="/investimentos/nacional" className="ml-auto grid h-8 place-items-center rounded-md px-2 text-xs text-muted hover:bg-surface-2 sm:ml-0" title="Gerado por uma operação de investimento: altere pela tela do ativo">
-                      Investimentos
+                  {isLinkedKind(r.kind) ? (
+                    <Link href={LINKED_ORIGIN[r.kind]!.href} className="ml-auto grid h-8 place-items-center rounded-md px-2 text-xs text-muted hover:bg-surface-2 sm:ml-0" title="Gerado em outra tela: altere por lá">
+                      {LINKED_ORIGIN[r.kind]!.label}
                     </Link>
                   ) : (
                   <div className="ml-auto flex gap-1 sm:ml-0 sm:opacity-0 sm:transition-opacity sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
@@ -142,6 +142,14 @@ export function TransactionTable({ rows, categories, showAccount = true }: { row
 }
 
 function KindMark({ row }: { row: TxRowData }) {
+  if (row.kind === "CARD_PAYMENT" || row.kind === "DEBT_PAYMENT") {
+    const Icon = row.kind === "CARD_PAYMENT" ? CreditCard : Scale;
+    return (
+      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-2 text-muted" title={KIND_LABEL[row.kind]}>
+        <Icon className="size-4" aria-hidden />
+      </span>
+    );
+  }
   if (isInvestmentKind(row.kind)) {
     return (
       <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brass-soft text-brass" title="Investimento">

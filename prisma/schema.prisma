@@ -64,6 +64,12 @@ model User {
   positions  Position[]
   operations InvestmentOperation[]
   assetNotes AssetNote[]
+
+  cards           CreditCard[]
+  cardPurchases   CardPurchase[]
+  invoicePayments InvoicePayment[]
+  debts           Debt[]
+  debtEntries     DebtEntry[]
 }
 
 model Session {
@@ -173,6 +179,8 @@ enum TransactionKind {
   INVESTMENT_OUT    // aporte: dinheiro sai da conta e vira ativo (não é despesa)
   INVESTMENT_IN     // venda/resgate/amortização creditados na conta (não é receita)
   INVESTMENT_INCOME // provento creditado na conta (é receita)
+  CARD_PAYMENT      // pagamento de fatura: a despesa já foi lançada na compra
+  DEBT_PAYMENT      // parcela de dívida: só os juros contam como despesa
 }
 
 model Institution {
@@ -187,6 +195,7 @@ model Institution {
 
   accounts  Account[]
   positions Position[]
+  cards     CreditCard[]
 
   @@unique([userId, kind, name])
 }
@@ -213,6 +222,8 @@ model Account {
 
   transactions  Transaction[]
   importBatches ImportBatch[]
+  invoicePayments InvoicePayment[]
+  debtEntries     DebtEntry[]
 
   @@index([userId])
 }
@@ -231,7 +242,8 @@ model Category {
   createdAt  DateTime     @default(now())
   updatedAt  DateTime     @updatedAt
 
-  transactions Transaction[]
+  transactions  Transaction[]
+  cardPurchases CardPurchase[]
 
   @@index([userId, kind])
 }
@@ -254,6 +266,8 @@ model Transaction {
   importBatchId   String?
   importBatch     ImportBatch?    @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
   operation       InvestmentOperation?
+  invoicePayment  InvoicePayment?
+  debtEntry       DebtEntry?
   // Hash de (conta, data, valor, descrição) usado para detectar duplicatas na importação.
   dedupeHash      String?
   source          DataSource      @default(MANUAL)
@@ -468,4 +482,161 @@ model AssetNote {
   updatedAt DateTime @updatedAt
 
   @@index([assetId])
+}
+
+// =====================================================================
+// Etapa 4 — Cartões de crédito e dívidas
+// =====================================================================
+
+enum CardBrand {
+  VISA
+  MASTERCARD
+  ELO
+  AMEX
+  HIPERCARD
+  OTHER
+}
+
+/// Só os 4 últimos dígitos são guardados. Nunca o número completo, CVV ou senha.
+model CreditCard {
+  id         String      @id @default(cuid())
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  issuerId   String
+  issuer     Institution @relation(fields: [issuerId], references: [id], onDelete: Restrict)
+  name       String
+  brand      CardBrand
+  last4      String?     @db.Char(4)
+  limit      Decimal     @db.Decimal(19, 4)
+  closingDay Int
+  dueDay     Int
+  archivedAt DateTime?
+  source     DataSource  @default(MANUAL)
+  externalId String?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  purchases CardPurchase[]
+  payments  InvoicePayment[]
+
+  @@index([userId])
+}
+
+/// Compra no cartão: é a despesa (na data da compra). As parcelas só distribuem o valor nas faturas.
+model CardPurchase {
+  id           String            @id @default(cuid())
+  userId       String
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cardId       String
+  card         CreditCard        @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  description  String
+  totalAmount  Decimal           @db.Decimal(19, 4)
+  date         DateTime          @db.Date
+  categoryId   String?
+  category     Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  installments Int
+  notes        String?
+  source       DataSource        @default(MANUAL)
+  externalId   String?
+  deletedAt    DateTime?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  parts CardInstallment[]
+
+  @@index([userId, date])
+  @@index([cardId])
+}
+
+model CardInstallment {
+  id           String       @id @default(cuid())
+  purchaseId   String
+  purchase     CardPurchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  cardId       String
+  number       Int
+  amount       Decimal      @db.Decimal(19, 4)
+  invoiceMonth String       @db.Char(7) // "AAAA-MM": mês em que a fatura fecha
+
+  @@index([cardId, invoiceMonth])
+}
+
+/// Pagamento de fatura. Se ligado a uma conta, gera um lançamento CARD_PAYMENT (não é despesa).
+model InvoicePayment {
+  id                String       @id @default(cuid())
+  userId            String
+  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cardId            String
+  card              CreditCard   @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  invoiceMonth      String       @db.Char(7)
+  amount            Decimal      @db.Decimal(19, 4)
+  date              DateTime     @db.Date
+  accountId         String?
+  account           Account?     @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  cashTransactionId String?      @unique
+  cashTransaction   Transaction? @relation(fields: [cashTransactionId], references: [id], onDelete: SetNull)
+  createdAt         DateTime     @default(now())
+
+  @@index([cardId, invoiceMonth])
+}
+
+enum DebtType {
+  LOAN
+  FINANCING
+  INSTALLMENT_PLAN
+  PERSONAL
+  OTHER
+}
+
+/// Dívida: o saldo devedor é sempre calculado (saldo inicial − amortizações ± ajustes).
+model Debt {
+  id                    String     @id @default(cuid())
+  userId                String
+  user                  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                  String
+  creditor              String
+  type                  DebtType
+  originalAmount        Decimal    @db.Decimal(19, 4) // valor contratado
+  startBalance          Decimal    @db.Decimal(19, 4) // saldo devedor na data de referência
+  startDate             DateTime   @db.Date
+  monthlyRate           Decimal?   @db.Decimal(12, 6) // juros ao mês, em %
+  totalInstallments     Int?
+  paidInstallmentsStart Int        @default(0)
+  installmentAmount     Decimal?   @db.Decimal(19, 4)
+  dueDay                Int?
+  contractDate          DateTime?  @db.Date
+  notes                 String?
+  archivedAt            DateTime?
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
+
+  entries DebtEntry[]
+
+  @@index([userId])
+}
+
+enum DebtEntryKind {
+  PAYMENT
+  ADJUSTMENT
+}
+
+/// Pagamento (principal + juros) ou ajuste do saldo devedor.
+model DebtEntry {
+  id                String        @id @default(cuid())
+  userId            String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  debtId            String
+  debt              Debt          @relation(fields: [debtId], references: [id], onDelete: Cascade)
+  kind              DebtEntryKind
+  date              DateTime      @db.Date
+  principal         Decimal       @db.Decimal(19, 4) // amortização (positivo reduz o saldo); no ajuste, variação do saldo com sinal invertido
+  interest          Decimal       @default(0) @db.Decimal(19, 4) // juros, multa e encargos (despesa)
+  countsInstallment Boolean       @default(true)
+  accountId         String?
+  account           Account?      @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  cashTransactionId String?       @unique
+  cashTransaction   Transaction?  @relation(fields: [cashTransactionId], references: [id], onDelete: SetNull)
+  notes             String?
+  createdAt         DateTime      @default(now())
+
+  @@index([debtId, date])
 }

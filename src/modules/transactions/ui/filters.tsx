@@ -62,6 +62,7 @@ export function TransactionFiltersForm({
           <option value="TRANSFER">Transferências</option>
           <option value="ADJUSTMENT">Ajustes</option>
           <option value="INVESTMENT">Investimentos</option>
+          <option value="PAYMENTS">Faturas e dívidas</option>
         </Select>
       </div>
       <div>

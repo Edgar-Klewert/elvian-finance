@@ -312,6 +312,8 @@ Ao fim de cada etapa: código, migrations, testes passando e um resumo do que fo
 
 - **Etapa 3:** posição = ativo × corretora; recalculada sempre a partir de `InvestmentOperation`. Renda fixa usa quantidade 1 e o valor total atualizado vira preço unitário manual. Operações em data futura só para proventos (agenda). Lançamentos de caixa vinculados (`INVESTMENT_OUT/IN/INCOME`) não podem ser editados pela tela de movimentações. Cotações sem fonte nunca são estimadas: a posição é somada pelo custo e sinalizada.
 
+- **Etapa 4:** fatura identificada pelo mês em que fecha; compra no dia do fechamento ou depois vai para a seguinte; dias inexistentes viram o último dia do mês. Parcelas com centavos exatos (diferença na 1ª). A compra é a despesa (competência, na data); pagamento de fatura gera `CARD_PAYMENT`, que não entra em despesas. Dívida: saldo = saldo de referência − amortizações ± ajustes; pagamento gera `DEBT_PAYMENT` e só os juros entram em despesas. Cartão guarda apenas os 4 últimos dígitos.
+
 ## 10. Decisões confirmadas (26/11/2026)
 
 Todas aprovadas como propostas: código em pasta local, sessões próprias em vez de Auth.js, 2FA TOTP opcional na v1, compra no cartão como despesa na data da compra, pnpm.
