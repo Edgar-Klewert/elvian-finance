@@ -222,7 +222,7 @@ export async function incomeExpenseSummary(db: Db, userId: string, opts: { month
     UNION ALL
     SELECT p."date", 'EXPENSE', -p."totalAmount", p."categoryId", 'card'
     FROM "CardPurchase" p
-    WHERE p."userId" = ${userId} AND p."deletedAt" IS NULL AND ${currency} = 'BRL'
+    WHERE p."userId" = ${userId} AND p."deletedAt" IS NULL AND p."isBalanceCarry" = false AND ${currency} = 'BRL'
       AND p."date" >= ${dateOnly(from)} AND p."date" <= ${dateOnly(toDate)}
     UNION ALL
     SELECT e."date", 'EXPENSE', -e."interest", NULL, 'debt'

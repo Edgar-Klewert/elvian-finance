@@ -18,6 +18,8 @@ import { Prisma } from "@/generated/prisma/client";
 import { invoiceMonthFor, splitInstallments } from "./domain/cycle";
 
 const money = z.string().regex(/^\d+(\.\d{1,2})?$/, "Use valores como 123.45");
+/** Lançamentos podem ser negativos (estornos, créditos, saldo levado para a fatura seguinte). */
+const signedMoney = z.string().regex(/^-?\d+(\.\d{1,2})?$/, "Use valores como 123.45 ou -10.00");
 const isoDate = z.string().refine(isIsoDate, "Data inválida (AAAA-MM-DD)");
 const month = z.string().refine(isMonth, "Mês inválido (AAAA-MM)");
 
@@ -39,15 +41,23 @@ export const historyFileSchema = z.object({
       z.object({
         date: isoDate,
         description: z.string().min(1).max(200),
-        amount: money,
+        amount: signedMoney,
         installments: z.number().int().min(1).max(72),
         category: z.string().nullable().optional(),
         notes: z.string().max(500).optional(),
+        /** Saldo não pago da fatura anterior: entra na fatura, mas não é despesa. */
+        balanceCarry: z.boolean().optional(),
+        /** Parcelas explícitas (número, valor e fatura). Sem isto, divide o valor e calcula as faturas pelo dia de fechamento. */
+        parts: z
+          .array(z.object({ number: z.number().int().min(1).max(72), amount: signedMoney, invoiceMonth: month }))
+          .min(1)
+          .max(72)
+          .optional(),
       }),
     )
     .max(5000),
   payments: z
-    .array(z.object({ invoiceMonth: month, date: isoDate, amount: money, note: z.string().optional() }))
+    .array(z.object({ invoiceMonth: month, date: isoDate, amount: money, note: z.string().max(300).optional(), advance: z.boolean().optional() }))
     .max(2000),
   expectedInvoiceCharges: z.record(month, money).optional(),
   expectedInvoiceRemaining: z.record(month, money).optional(),
@@ -70,6 +80,12 @@ export type HistoryImportReport = {
   uncategorized: string[];
   invoices: InvoiceCheck[];
 };
+
+function partsFor(item: HistoryFile["purchases"][number], closingDay: number): { number: number; amount: Decimal; invoiceMonth: string }[] {
+  if (item.parts) return item.parts.map((x) => ({ number: x.number, amount: D(x.amount), invoiceMonth: x.invoiceMonth }));
+  const first = invoiceMonthFor(item.date, closingDay);
+  return splitInstallments(D(item.amount), item.installments).map((amount, i) => ({ number: i + 1, amount, invoiceMonth: addMonths(first, i) }));
+}
 
 class Rollback extends Error {
   constructor(public report: HistoryImportReport) {
@@ -186,8 +202,7 @@ async function run(tx: Prisma.TransactionClient, userId: string, file: HistoryFi
     }
     const categoryId = resolveCategory(item.category);
     if (categoryId === undefined) uncategorized.add(item.category!);
-    const firstMonth = invoiceMonthFor(item.date, spec.closingDay);
-    const parts = splitInstallments(total, item.installments);
+    const parts = partsFor(item, spec.closingDay);
     await tx.cardPurchase.create({
       data: {
         userId,
@@ -200,7 +215,8 @@ async function run(tx: Prisma.TransactionClient, userId: string, file: HistoryFi
         notes: item.notes ?? "Importado do histórico do cartão.",
         source: "IMPORT",
         externalId,
-        parts: { create: parts.map((amount, i) => ({ cardId: card.id, number: i + 1, amount: dec(amount), invoiceMonth: addMonths(firstMonth, i) })) },
+        isBalanceCarry: item.balanceCarry ?? false,
+        parts: { create: parts.map((x) => ({ cardId: card.id, number: x.number, amount: dec(x.amount), invoiceMonth: x.invoiceMonth })) },
       },
     });
     purchasesCreated++;
@@ -210,7 +226,7 @@ async function run(tx: Prisma.TransactionClient, userId: string, file: HistoryFi
   // compra parcelada do arquivo: a importada já cobre todas as parcelas, então a manual sai (exclusão reversível).
   const replaced: HistoryImportReport["manualInstallmentEntriesReplaced"] = [];
   for (const item of file.purchases.filter((x) => x.installments > 1)) {
-    const values = splitInstallments(D(item.amount), item.installments);
+    const values = partsFor(item, spec.closingDay).map((x) => x.amount);
     const hit = manual.find(
       (p) => !usedManual.has(p.id) && toIsoDate(p.date) === item.date && p.installments === 1 && values.some((v) => v.equals(p.totalAmount.toString())),
     );
@@ -233,10 +249,13 @@ async function run(tx: Prisma.TransactionClient, userId: string, file: HistoryFi
     );
     if (same) {
       usedPays.add(same.id);
+      if ((pay.note !== undefined && same.note !== pay.note) || (pay.advance !== undefined && same.isAdvance !== pay.advance)) {
+        await tx.invoicePayment.update({ where: { id: same.id }, data: { note: pay.note ?? same.note, isAdvance: pay.advance ?? same.isAdvance } });
+      }
       paymentsSkipped++;
       continue;
     }
-    await tx.invoicePayment.create({ data: { userId, cardId: card.id, invoiceMonth: pay.invoiceMonth, amount: dec(amount), date: dateOnly(pay.date) } });
+    await tx.invoicePayment.create({ data: { userId, cardId: card.id, invoiceMonth: pay.invoiceMonth, amount: dec(amount), date: dateOnly(pay.date), note: pay.note ?? null, isAdvance: pay.advance ?? null } });
     paymentsCreated++;
   }
 

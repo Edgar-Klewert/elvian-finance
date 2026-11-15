@@ -180,7 +180,7 @@ export default async function CardPage({ params, searchParams }: { params: Promi
                 {detail.payments.map((p) => (
                   <li key={p.id} className="flex items-center gap-3 px-5 py-3 text-sm">
                     <span className="w-20 text-muted tabular">{formatDate(toIsoDate(p.date))}</span>
-                    <span className="flex-1 text-muted">{p.account?.name ?? "Sem conta"}</span>
+                    <span className="min-w-0 flex-1 truncate text-muted" title={p.note ?? undefined}>{p.account?.name ?? p.note ?? "Sem conta"}</span>
                     <Money value={p.amount.toString()} />
                     <DeleteRowButton kind="payment" id={p.id} label={`Pagamento de ${formatDate(toIsoDate(p.date))}`} />
                   </li>

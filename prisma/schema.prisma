@@ -538,6 +538,8 @@ model CardPurchase {
   notes        String?
   source       DataSource        @default(MANUAL)
   externalId   String?
+  /// Saldo não pago da fatura anterior cobrado nesta: entra na fatura, mas não conta como despesa.
+  isBalanceCarry Boolean         @default(false)
   deletedAt    DateTime?
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
@@ -574,6 +576,9 @@ model InvoicePayment {
   account           Account?     @relation(fields: [accountId], references: [id], onDelete: SetNull)
   cashTransactionId String?      @unique
   cashTransaction   Transaction? @relation(fields: [cashTransactionId], references: [id], onDelete: SetNull)
+  note              String?      @db.VarChar(300)
+  /// Antecipação (antes do fechamento). Nulo = deduz pela data; o fechamento real pode variar alguns dias.
+  isAdvance         Boolean?
   createdAt         DateTime     @default(now())
 
   @@index([cardId, invoiceMonth])

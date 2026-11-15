@@ -171,7 +171,7 @@ export async function listInvoices(db: Db, userId: string, cardId: string, today
   const card = await ownedCard(db, userId, cardId);
   const { parts, pays } = await invoiceTotals(db, userId, cardId);
   const current = invoiceMonthFor(today, card.closingDay);
-  const payRows = await db.invoicePayment.findMany({ where: { cardId, userId }, select: { invoiceMonth: true, amount: true, date: true } });
+  const payRows = await db.invoicePayment.findMany({ where: { cardId, userId }, select: { invoiceMonth: true, amount: true, date: true, isAdvance: true } });
   const months = new Set<string>([current, ...parts.map((p) => p.invoiceMonth), ...pays.map((p) => p.invoiceMonth)]);
   return [...months]
     .sort()
@@ -179,7 +179,7 @@ export async function listInvoices(db: Db, userId: string, cardId: string, today
       const total = D(parts.find((p) => p.invoiceMonth === month)?._sum.amount ?? 0);
       const paid = D(pays.find((p) => p.invoiceMonth === month)?._sum.amount ?? 0);
       const closing = closingDate(month, card.closingDay);
-      const advanced = payRows.filter((p) => p.invoiceMonth === month && toIsoDate(p.date) < closing).reduce((a, p) => a.plus(D(p.amount)), ZERO);
+      const advanced = payRows.filter((p) => p.invoiceMonth === month && (p.isAdvance ?? toIsoDate(p.date) < closing)).reduce((a, p) => a.plus(D(p.amount)), ZERO);
       return {
         month,
         total,
