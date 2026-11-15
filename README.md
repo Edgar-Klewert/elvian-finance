@@ -102,3 +102,14 @@ docker/           Dockerfile, backup
 - Nenhuma cotação, provento ou benchmark inventado: sem fonte, a tela diz que não há fonte.
 - Seeds e exemplos somente com dados fictícios marcados `[DEMO]`.
 - Logs e auditoria não registram valores financeiros.
+
+## Importar histórico de um cartão
+
+Para trazer faturas antigas (compras, parceladas e pagamentos) de uma vez, monte um arquivo JSON e guarde em `private/` (pasta fora do Git):
+
+```powershell
+pnpm card:import private/meu-cartao.json            # simulação: mostra as faturas e confere os totais
+pnpm card:import private/meu-cartao.json --aplicar  # grava
+```
+
+O formato está em `src/modules/cards/history-import.ts`. Pode rodar de novo sem duplicar nada.

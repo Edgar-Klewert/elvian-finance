@@ -48,3 +48,6 @@ next-env.d.ts
 /backups/
 *.dump
 *.age
+
+# dados financeiros reais para importação (nunca versionar)
+/private/
