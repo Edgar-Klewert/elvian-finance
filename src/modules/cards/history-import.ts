@@ -62,6 +62,8 @@ export type HistoryImportReport = {
   purchasesCreated: number;
   purchasesAlreadyImported: number;
   purchasesManualDuplicates: { date: string; amount: string; description: string }[];
+  /** Lançamentos manuais com o valor de UMA parcela de uma compra parcelada importada: substituídos (excluídos). */
+  manualInstallmentEntriesReplaced: { date: string; amount: string; description: string }[];
   paymentsCreated: number;
   paymentsSkipped: number;
   manualPurchasesRecomputed: number;
@@ -204,6 +206,21 @@ async function run(tx: Prisma.TransactionClient, userId: string, file: HistoryFi
     purchasesCreated++;
   }
 
+  // Compras manuais lançadas com o valor de uma parcela (ex.: 49,99 de uma compra 2× de 99,99) na mesma data de uma
+  // compra parcelada do arquivo: a importada já cobre todas as parcelas, então a manual sai (exclusão reversível).
+  const replaced: HistoryImportReport["manualInstallmentEntriesReplaced"] = [];
+  for (const item of file.purchases.filter((x) => x.installments > 1)) {
+    const values = splitInstallments(D(item.amount), item.installments);
+    const hit = manual.find(
+      (p) => !usedManual.has(p.id) && toIsoDate(p.date) === item.date && p.installments === 1 && values.some((v) => v.equals(p.totalAmount.toString())),
+    );
+    if (hit) {
+      usedManual.add(hit.id);
+      await tx.cardPurchase.update({ where: { id: hit.id }, data: { deletedAt: new Date() } });
+      replaced.push({ date: item.date, amount: D(hit.totalAmount.toString()).toFixed(2), description: hit.description });
+    }
+  }
+
   // Pagamentos
   const existingPays = await tx.invoicePayment.findMany({ where: { cardId: card.id } });
   const usedPays = new Set<string>();
@@ -247,6 +264,7 @@ async function run(tx: Prisma.TransactionClient, userId: string, file: HistoryFi
     purchasesCreated,
     purchasesAlreadyImported,
     purchasesManualDuplicates: manualDuplicates,
+    manualInstallmentEntriesReplaced: replaced,
     paymentsCreated,
     paymentsSkipped,
     manualPurchasesRecomputed,

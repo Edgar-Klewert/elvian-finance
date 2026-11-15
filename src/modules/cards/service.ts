@@ -5,7 +5,7 @@ import { D, Decimal, parseMoneyInput } from "@/lib/money";
 import { Prisma } from "@/generated/prisma/client";
 import { BANK_SUGGESTIONS } from "@/modules/accounts/domain/catalog";
 import { assertCategoryUsable } from "@/modules/categories/service";
-import { closingDate, dueDate, invoiceMonthFor, invoiceStatus, splitInstallments, type InvoiceStatus } from "./domain/cycle";
+import { closingDate, dueDate, invoiceLabel, invoiceMonthFor, invoiceStatus, splitInstallments, type InvoiceStatus } from "./domain/cycle";
 import { cardInputSchema, cardUpdateSchema, invoicePaymentSchema, purchaseInputSchema } from "./schemas";
 
 const dec = (v: Decimal) => new Prisma.Decimal(v.toFixed(4));
@@ -111,9 +111,8 @@ export async function payInvoice(db: Db, userId: string, raw: unknown) {
       if (acc.archivedAt) throw new AppError("ARCHIVED", "A conta está arquivada.");
       if (acc.currency !== "BRL") throw new AppError("CURRENCY", "Pague a fatura com uma conta em reais.");
       if (input.date < toIsoDate(acc.openingDate)) throw new AppError("BEFORE_OPENING", "A data é anterior ao saldo inicial da conta.");
-      const [y, m] = input.invoiceMonth.split("-");
       const t = await tx.transaction.create({
-        data: { userId, accountId: acc.id, kind: "CARD_PAYMENT", amount: dec(amount.negated()), date: dateOnly(input.date), description: `Fatura ${card.name} ${m}/${y}` },
+        data: { userId, accountId: acc.id, kind: "CARD_PAYMENT", amount: dec(amount.negated()), date: dateOnly(input.date), description: `Fatura ${card.name} · ${invoiceLabel(input.invoiceMonth, card.closingDay, card.dueDay)}` },
       });
       cashTransactionId = t.id;
     }
@@ -142,6 +141,10 @@ export interface InvoiceSummary {
   month: string;
   total: Decimal;
   paid: Decimal;
+  /** Pagamentos feitos antes do fechamento (antecipações): abatem o valor da fatura, como nos bancos. */
+  advanced: Decimal;
+  /** Valor da fatura = compras − antecipações (é o número que o banco mostra). */
+  amountDue: Decimal;
   remaining: Decimal;
   status: InvoiceStatus;
   closing: string;
@@ -168,16 +171,21 @@ export async function listInvoices(db: Db, userId: string, cardId: string, today
   const card = await ownedCard(db, userId, cardId);
   const { parts, pays } = await invoiceTotals(db, userId, cardId);
   const current = invoiceMonthFor(today, card.closingDay);
+  const payRows = await db.invoicePayment.findMany({ where: { cardId, userId }, select: { invoiceMonth: true, amount: true, date: true } });
   const months = new Set<string>([current, ...parts.map((p) => p.invoiceMonth), ...pays.map((p) => p.invoiceMonth)]);
   return [...months]
     .sort()
     .map((month) => {
       const total = D(parts.find((p) => p.invoiceMonth === month)?._sum.amount ?? 0);
       const paid = D(pays.find((p) => p.invoiceMonth === month)?._sum.amount ?? 0);
+      const closing = closingDate(month, card.closingDay);
+      const advanced = payRows.filter((p) => p.invoiceMonth === month && toIsoDate(p.date) < closing).reduce((a, p) => a.plus(D(p.amount)), ZERO);
       return {
         month,
         total,
         paid,
+        advanced,
+        amountDue: Decimal.max(total.minus(advanced), 0),
         remaining: Decimal.max(total.minus(paid), 0),
         status: invoiceStatus({ total, paid, month, closingDay: card.closingDay, dueDay: card.dueDay, today }),
         closing: closingDate(month, card.closingDay),

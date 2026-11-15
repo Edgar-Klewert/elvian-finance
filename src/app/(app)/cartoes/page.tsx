@@ -22,7 +22,7 @@ export default async function CardsPage({ searchParams }: { searchParams: Promis
   const [list, form] = await Promise.all([listCards(db, user.id, { includeArchived: showArchived }), loadCardFormData(user.id)]);
   const today = todayIso();
   const active = list.filter((c) => !c.card.archivedAt);
-  const cardOptions = active.map((c) => ({ id: c.card.id, name: c.card.name, closingDay: c.card.closingDay }));
+  const cardOptions = active.map((c) => ({ id: c.card.id, name: c.card.name, closingDay: c.card.closingDay, dueDay: c.card.dueDay }));
   const totalToPay = active.reduce((a, c) => a.plus(c.toPay), new Decimal(0));
   const totalUsed = active.reduce((a, c) => a.plus(c.usage.used), new Decimal(0));
 
@@ -88,7 +88,7 @@ export default async function CardsPage({ searchParams }: { searchParams: Promis
                     <p className="text-sm text-muted">
                       Fatura atual <InvoiceStatusPill status={current.status} className="ml-1" />
                     </p>
-                    <Money value={current.total} className="text-2xl font-medium" />
+                    <Money value={current.amountDue} className="text-2xl font-medium" />
                     <p className="text-xs text-muted">Vence em {formatDate(current.due)}</p>
                   </div>
                   <div className="text-right text-sm">

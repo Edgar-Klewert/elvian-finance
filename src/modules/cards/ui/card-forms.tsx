@@ -14,7 +14,7 @@ import { ConfirmDialog, Sheet } from "@/components/ui/sheet";
 import { ServerError } from "@/components/ui/simple-form";
 import { formatMoney, parseMoneyInput } from "@/lib/money";
 import { BANK_SUGGESTIONS } from "@/modules/accounts/domain/catalog";
-import { invoiceMonthFor, splitInstallments } from "../domain/cycle";
+import { invoiceLabel, invoiceMonthFor, splitInstallments } from "../domain/cycle";
 import { BRAND_LABEL, CARD_BRANDS } from "../schemas";
 import { addPurchaseAction, createCardAction, deleteCardAction, deleteInvoicePaymentAction, deletePurchaseAction, payInvoiceAction, setCardArchivedAction, updateCardAction } from "../actions";
 
@@ -215,6 +215,7 @@ export interface CardOption {
   id: string;
   name: string;
   closingDay: number;
+  dueDay: number;
 }
 export interface CategoryOpt {
   id: string;
@@ -254,11 +255,11 @@ function PurchaseForm({ cards, categories, today, defaultCardId, onDone }: { car
   let preview: string | null = null;
   if (value && value.gt(0) && card && /^\d{4}-\d{2}-\d{2}$/.test(v.date)) {
     const first = invoiceMonthFor(v.date, card.closingDay);
-    const [y, m] = first.split("-");
-    if (v.amountMode === "INSTALLMENT") preview = `${n}× ${formatMoney(value)} = ${formatMoney(value.times(n))} · 1ª parcela na fatura de ${m}/${y}`;
+    const name = invoiceLabel(first, card.closingDay, card.dueDay);
+    if (v.amountMode === "INSTALLMENT") preview = `${n}× ${formatMoney(value)} = ${formatMoney(value.times(n))} · 1ª parcela na fatura de ${name}`;
     else {
       const parts = splitInstallments(value, n);
-      preview = n === 1 ? `Na fatura de ${m}/${y}` : `${n}× de ${formatMoney(parts[1]!)}${parts[0]!.equals(parts[1]!) ? "" : ` (1ª ${formatMoney(parts[0]!)})`} · 1ª parcela na fatura de ${m}/${y}`;
+      preview = n === 1 ? `Na fatura de ${name}` : `${n}× de ${formatMoney(parts[1]!)}${parts[0]!.equals(parts[1]!) ? "" : ` (1ª ${formatMoney(parts[0]!)})`} · 1ª parcela na fatura de ${name}`;
     }
   }
   return (
@@ -337,12 +338,14 @@ function PurchaseForm({ cards, categories, today, defaultCardId, onDone }: { car
 export function PayInvoiceButton({
   cardId,
   invoiceMonth,
+  invoiceName,
   remaining,
   accounts,
   today,
 }: {
   cardId: string;
   invoiceMonth: string;
+  invoiceName: string;
   remaining: string; // "123,45"
   accounts: { id: string; label: string }[];
   today: string;
@@ -353,14 +356,13 @@ export function PayInvoiceButton({
     toast.success(r.message ?? "Pago.");
     setOpen(false);
   });
-  const [y, m] = invoiceMonth.split("-");
   return (
     <>
       <Button onClick={() => setOpen(true)}>
         <Wallet />
         Pagar fatura
       </Button>
-      <Sheet open={open} onOpenChange={setOpen} title={`Pagar fatura de ${m}/${y}`} description="O pagamento sai da conta escolhida mas não conta como despesa: as compras já foram contadas.">
+      <Sheet open={open} onOpenChange={setOpen} title={`Pagar fatura de ${invoiceName}`} description="O pagamento sai da conta escolhida mas não conta como despesa: as compras já foram contadas.">
         <form noValidate className="grid gap-5" onSubmit={handleSubmit((v) => submit(() => payInvoiceAction({ cardId, invoiceMonth, ...v })))}>
           <ServerError message={error} />
           <div className="grid gap-5 sm:grid-cols-2">

@@ -7,7 +7,7 @@ import { formatDate, isMonth, toIsoDate, todayIso } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { requireSession } from "@/modules/auth";
 import { cardLimitUsage, getInvoiceDetail, listInvoices } from "@/modules/cards/service";
-import { invoiceMonthFor } from "@/modules/cards/domain/cycle";
+import { invoiceDueMonth, invoiceLabel, invoiceMonthFor } from "@/modules/cards/domain/cycle";
 import { loadCardFormData } from "@/modules/cards/page-data";
 import { CardAdminActions, DeleteRowButton, NewPurchaseButton, PayInvoiceButton } from "@/modules/cards/ui/card-forms";
 import { InvoiceStatusPill } from "@/modules/cards/ui/invoice-status";
@@ -39,7 +39,6 @@ export default async function CardPage({ params, searchParams }: { params: Promi
     if (e instanceof AppError) notFound();
     throw e;
   }
-  const [y, m] = selectedMonth.split("-");
 
   return (
     <>
@@ -74,7 +73,7 @@ export default async function CardPage({ params, searchParams }: { params: Promi
               hasData: card._count.purchases + card._count.payments > 0,
             }}
           />
-          {!card.archivedAt ? <NewPurchaseButton cards={[{ id: card.id, name: card.name, closingDay: card.closingDay }]} categories={form.categories} today={today} defaultCardId={card.id} /> : null}
+          {!card.archivedAt ? <NewPurchaseButton cards={[{ id: card.id, name: card.name, closingDay: card.closingDay, dueDay: card.dueDay }]} categories={form.categories} today={today} defaultCardId={card.id} /> : null}
         </div>
       </div>
 
@@ -102,11 +101,11 @@ export default async function CardPage({ params, searchParams }: { params: Promi
             className={cn("flex min-w-24 shrink-0 flex-col items-start rounded-md border border-transparent px-3 py-2 text-sm hover:bg-surface-2", i.month === selectedMonth && "border-border bg-surface")}
           >
             <span className="font-medium">
-              {monthLabel(i.month)}
+              {monthLabel(invoiceDueMonth(i.month, card.closingDay, card.dueDay))}
               {i.month === currentMonth ? <span className="ml-1 text-xs text-muted">atual</span> : null}
             </span>
             <span className="text-xs tabular" data-sensitive>
-              <Money value={i.total} />
+              <Money value={i.amountDue} />
             </span>
             <InvoiceStatusPill status={i.status} className="mt-1" />
           </Link>
@@ -116,9 +115,9 @@ export default async function CardPage({ params, searchParams }: { params: Promi
       <div className="grid gap-6 lg:grid-cols-[1.7fr_1fr]">
         <Panel>
           <PanelHeader
-            title={`Fatura de ${m}/${y}`}
+            title={`Fatura de ${invoiceLabel(selectedMonth, card.closingDay, card.dueDay)}`}
             description={`Fecha em ${formatDate(inv.closing)} · vence em ${formatDate(inv.due)}`}
-            action={inv.remaining.gt(0) ? <PayInvoiceButton cardId={card.id} invoiceMonth={selectedMonth} remaining={inv.remaining.toFixed(2).replace(".", ",")} accounts={form.payAccounts} today={today} /> : null}
+            action={inv.remaining.gt(0) ? <PayInvoiceButton cardId={card.id} invoiceMonth={selectedMonth} invoiceName={invoiceLabel(selectedMonth, card.closingDay, card.dueDay)} remaining={inv.remaining.toFixed(2).replace(".", ",")} accounts={form.payAccounts} today={today} /> : null}
           />
           {detail.items.length ? (
             <ul className="divide-y divide-border">
@@ -149,11 +148,21 @@ export default async function CardPage({ params, searchParams }: { params: Promi
           <Panel>
             <PanelHeader title="Resumo" />
             <dl className="grid gap-2 p-5 text-sm">
-              <Row label="Total da fatura">
-                <Money value={inv.total} />
+              {inv.advanced.gt(0) ? (
+                <>
+                  <Row label="Compras">
+                    <Money value={inv.total} />
+                  </Row>
+                  <Row label="Pagamentos antecipados">
+                    <Money value={inv.advanced.negated()} />
+                  </Row>
+                </>
+              ) : null}
+              <Row label="Valor da fatura">
+                <Money value={inv.amountDue} />
               </Row>
-              <Row label="Pago">
-                <Money value={inv.paid} />
+              <Row label={inv.advanced.gt(0) ? "Pago após o fechamento" : "Pago"}>
+                <Money value={inv.paid.minus(inv.advanced)} />
               </Row>
               <Row label="Em aberto">
                 <Money value={inv.remaining} className="font-semibold" />

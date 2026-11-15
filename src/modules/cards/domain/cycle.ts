@@ -21,6 +21,15 @@ export function dueDate(month: string, closingDay: number, dueDay: number): stri
   return dueDay > closingDay ? dayInMonth(month, dueDay) : dayInMonth(addMonths(month, 1), dueDay);
 }
 
+/** Mês pelo qual os bancos chamam a fatura: o do vencimento ("fatura de dezembro" vence em 05/12). */
+export const invoiceDueMonth = (month: string, closingDay: number, dueDay: number) => dueDate(month, closingDay, dueDay).slice(0, 7);
+
+/** "dezembro de 2026" */
+export function invoiceLabel(month: string, closingDay: number, dueDay: number): string {
+  const due = invoiceDueMonth(month, closingDay, dueDay);
+  return new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${due}-01T00:00:00Z`));
+}
+
 export function invoiceMonthFor(purchaseDate: string, closingDay: number): string {
   const month = purchaseDate.slice(0, 7);
   return purchaseDate >= closingDate(month, closingDay) ? addMonths(month, 1) : month;

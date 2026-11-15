@@ -14,6 +14,7 @@ import { db } from "../src/lib/db";
 import { env } from "../src/lib/env";
 import { formatMoney } from "../src/lib/money";
 import { formatMonthLong } from "../src/lib/dates";
+import { invoiceDueMonth } from "../src/modules/cards/domain/cycle";
 import { importCardHistory } from "../src/modules/cards/history-import";
 
 function arg(name: string): string | undefined {
@@ -38,15 +39,19 @@ async function main() {
     console.log(`Puladas por já existirem lançadas à mão (mesma data e valor): ${r.purchasesManualDuplicates.length}`);
     for (const d of r.purchasesManualDuplicates) console.log(`  - ${d.date}  ${formatMoney(d.amount)}  ${d.description}`);
   }
+  if (r.manualInstallmentEntriesReplaced.length) {
+    console.log(`Lançamentos manuais com o valor de uma parcela, substituídos pela compra parcelada completa: ${r.manualInstallmentEntriesReplaced.length}`);
+    for (const d of r.manualInstallmentEntriesReplaced) console.log(`  - ${d.date}  ${formatMoney(d.amount)}  ${d.description}`);
+  }
   console.log(`Pagamentos novos: ${r.paymentsCreated} · já existentes: ${r.paymentsSkipped}`);
   if (r.manualPurchasesRecomputed) console.log(`Parcelas de compras manuais movidas para a fatura certa: ${r.manualPurchasesRecomputed}`);
   if (r.uncategorized.length) console.log(`Categorias não encontradas (compras ficaram sem categoria): ${r.uncategorized.join(", ")}`);
 
-  console.log("\nFatura (mês de fechamento)        Compras        Pago     A pagar   Conferência");
+  console.log("\nFatura (mês do vencimento)        Compras        Pago     A pagar   Conferência");
   for (const inv of r.invoices) {
     const check = inv.expectedCharges || inv.expectedRemaining ? (inv.ok ? "ok" : `DIFERENTE (esperado ${inv.expectedCharges ? formatMoney(inv.expectedCharges) : ""}${inv.expectedRemaining ? ` / a pagar ${formatMoney(inv.expectedRemaining)}` : ""})`) : "";
     console.log(
-      `${formatMonthLong(inv.month).padEnd(30)} ${formatMoney(inv.charges).padStart(12)} ${formatMoney(inv.paid).padStart(11)} ${formatMoney(inv.remaining).padStart(11)}   ${check}`,
+      `${formatMonthLong(invoiceDueMonth(inv.month, raw.card.closingDay, raw.card.dueDay)).padEnd(30)} ${formatMoney(inv.charges).padStart(12)} ${formatMoney(inv.paid).padStart(11)} ${formatMoney(inv.remaining).padStart(11)}   ${check}`,
     );
   }
   console.log(r.applied ? "\nPronto: dados gravados." : "\nSimulação: nada foi gravado. Para gravar, rode de novo com --aplicar.");

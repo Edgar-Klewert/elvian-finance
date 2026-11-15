@@ -57,3 +57,12 @@ describe("dívidas", () => {
     expect(nextDueDate("2026-11-05", 10)).toBe("2026-11-10");
   });
 });
+
+describe("nome da fatura pelo vencimento", () => {
+  it("fecha 28/11 e vence 05/12 → fatura de dezembro", async () => {
+    const { invoiceDueMonth, invoiceLabel } = await import("@/modules/cards/domain/cycle");
+    expect(invoiceDueMonth("2026-11", 28, 5)).toBe("2026-12");
+    expect(invoiceLabel("2026-11", 28, 5)).toBe("dezembro de 2026");
+    expect(invoiceDueMonth("2026-11", 3, 10)).toBe("2026-11");
+  });
+});
