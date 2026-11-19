@@ -24,6 +24,7 @@ async function main() {
   const r = await importInvestmentHistory(db, user.id, raw, { apply: process.argv.includes("--aplicar"), replaceManual: process.argv.includes("--substituir") });
 
   console.log(`\nOperações novas: ${r.created} · já importadas antes: ${r.alreadyImported}`);
+  for (const m of r.moved) console.log(`  ${m.position}: movida de ${m.from} para ${m.to}.`);
   for (const c of r.manualConflicts) {
     console.log(
       c.replaced

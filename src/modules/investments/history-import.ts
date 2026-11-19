@@ -38,6 +38,8 @@ export const investmentHistorySchema = z.object({
       z.object({
         key: z.string().regex(/^[a-z0-9-]+$/),
         broker: z.string().min(1).max(60),
+        /** Corretoras onde esta posição já foi importada antes: ela é movida para `broker`. */
+        previousBrokers: z.array(z.string().min(1).max(60)).optional(),
         asset: assetSchema,
         operations: z
           .array(
@@ -67,6 +69,7 @@ export type InvestmentImportReport = {
   created: number;
   alreadyImported: number;
   manualConflicts: { position: string; operations: number; replaced: boolean }[];
+  moved: { position: string; from: string; to: string }[];
   positions: { label: string; broker: string; quantity: string; avgPrice: string | null; invested: string; value: string | null; ok: boolean; expected?: string }[];
 };
 
@@ -97,7 +100,7 @@ export async function importInvestmentHistory(db: Db, userId: string, raw: unkno
 }
 
 async function run(tx: Prisma.TransactionClient, userId: string, file: InvestmentHistory, replaceManual: boolean): Promise<InvestmentImportReport> {
-  const report: InvestmentImportReport = { applied: false, created: 0, alreadyImported: 0, manualConflicts: [], positions: [] };
+  const report: InvestmentImportReport = { applied: false, created: 0, alreadyImported: 0, manualConflicts: [], moved: [], positions: [] };
 
   for (const spec of file.positions) {
     const cat = ASSET_CATEGORIES[spec.asset.category as AssetCategoryValue];
@@ -108,6 +111,23 @@ async function run(tx: Prisma.TransactionClient, userId: string, file: Investmen
     if (!broker) {
       const s = BROKER_SUGGESTIONS.find((b) => b.name.toLowerCase() === spec.broker.toLowerCase());
       broker = await tx.institution.create({ data: { userId, kind: "BROKER", name: s?.name ?? spec.broker, color: s?.color ?? "#5a6f74" } });
+    }
+
+    // Posição importada antes em outra corretora: muda de corretora (as operações vão junto).
+    for (const prevName of spec.previousBrokers ?? []) {
+      const prev = await tx.institution.findFirst({ where: { userId, kind: "BROKER", name: { equals: prevName, mode: "insensitive" } } });
+      if (!prev) continue;
+      const old = await tx.position.findFirst({
+        where: { userId, brokerId: prev.id, asset: { market: spec.asset.market, ...(spec.asset.ticker ? { ticker: { equals: spec.asset.ticker, mode: "insensitive" } } : { ticker: null, name: { equals: spec.asset.name, mode: "insensitive" } }) } },
+      });
+      if (!old) continue;
+      const clash = await tx.position.findFirst({ where: { assetId: old.assetId, brokerId: broker.id } });
+      if (clash) throw new Error(`${spec.asset.name}: já existe a mesma posição em ${broker.name} e em ${prev.name}. Exclua uma delas antes.`);
+      await tx.position.update({ where: { id: old.id }, data: { brokerId: broker.id } });
+      report.moved.push({ position: spec.asset.ticker ?? spec.asset.name, from: prev.name, to: broker.name });
+      if ((await tx.position.count({ where: { brokerId: prev.id } })) === 0 && (await tx.account.count({ where: { institutionId: prev.id } })) === 0 && (await tx.creditCard.count({ where: { issuerId: prev.id } })) === 0) {
+        await tx.institution.delete({ where: { id: prev.id } });
+      }
     }
 
     // Ativo: por código quando há; renda fixa sem código, pelo nome na mesma corretora.
