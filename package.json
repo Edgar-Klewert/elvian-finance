@@ -16,7 +16,8 @@
     "db:seed": "tsx prisma/seed/index.ts",
     "user:create": "tsx scripts/create-user.ts",
     "postinstall": "prisma generate",
-    "card:import": "tsx scripts/import-card-history.ts"
+    "card:import": "tsx scripts/import-card-history.ts",
+    "inv:import": "tsx scripts/import-investments.ts"
   },
   "dependencies": {
     "@fontsource-variable/newsreader": "^5.3.0",

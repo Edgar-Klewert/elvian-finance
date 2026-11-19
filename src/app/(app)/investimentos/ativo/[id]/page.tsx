@@ -100,8 +100,15 @@ export default async function PositionPage({ params }: { params: Promise<{ id: s
             <span className="text-muted">—</span>
           )}
         </Big>
-        <Big label={row.quote ? "Cotação" : "Cotação"}>
-          {row.quote ? (
+        <Big label={byTotal ? "Valor atualizado" : "Cotação"}>
+          {row.quote && byTotal ? (
+            <>
+              <Money value={row.valueBRL} className="text-2xl font-medium" />
+              <span className="block">
+                <QuoteBadge kind={row.quote.kind} asOf={row.quote.asOf.toISOString()} source={row.quote.source} stale={row.quote.stale} />
+              </span>
+            </>
+          ) : row.quote ? (
             <>
               <Money value={row.quote.price} currency={ccy} className="text-2xl font-medium" />
               {row.quote.dailyChangePct ? (
@@ -130,12 +137,20 @@ export default async function PositionPage({ params }: { params: Promise<{ id: s
       </section>
 
       <dl className="mb-10 grid grid-cols-2 gap-x-8 gap-y-4 rounded-lg border border-border bg-surface p-5 text-sm sm:grid-cols-3 lg:grid-cols-6">
-        <Item label="Quantidade">
-          <span data-sensitive className="tabular">
-            {s.quantity.toDecimalPlaces(8).toString().replace(".", ",")}
-          </span>
-        </Item>
-        <Item label="Preço médio">{s.avgPrice ? <Money value={s.avgPrice} currency={ccy} /> : "—"}</Item>
+        {byTotal ? (
+          <Item label="Aplicações">
+            <span className="tabular">{s.quantity.toDecimalPlaces(8).toString().replace(".", ",")}</span>
+          </Item>
+        ) : (
+          <>
+            <Item label="Quantidade">
+              <span data-sensitive className="tabular">
+                {s.quantity.toDecimalPlaces(8).toString().replace(".", ",")}
+              </span>
+            </Item>
+            <Item label="Preço médio">{s.avgPrice ? <Money value={s.avgPrice} currency={ccy} /> : "—"}</Item>
+          </>
+        )}
         <Item label="Custo atual">
           <Money value={s.cost} currency={ccy} />
         </Item>

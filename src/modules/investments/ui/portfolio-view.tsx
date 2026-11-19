@@ -174,6 +174,8 @@ export async function PortfolioView({ userId, market, group }: { userId: string;
 function Row({ r }: { r: PortfolioRow }) {
   const ccy = r.asset.currency;
   const pnl = r.valuation.unrealized;
+  // Renda fixa por valor (CDB, RDB, Caixinha…): quantidade e preço por unidade não dizem nada; mostra aplicações e valor.
+  const byValue = !ASSET_CATEGORIES[r.asset.category].unitBased;
   return (
     <tr className="border-b border-border last:border-0 hover:bg-surface-2/40">
       <td className="px-4 py-3">
@@ -186,11 +188,26 @@ function Row({ r }: { r: PortfolioRow }) {
         </Link>
       </td>
       <td className="px-3 py-3 text-right tabular" data-sensitive>
-        {r.state.quantity.toDecimalPlaces(8).toString().replace(".", ",")}
+        {byValue ? "—" : r.state.quantity.toDecimalPlaces(8).toString().replace(".", ",")}
       </td>
-      <td className="px-3 py-3 text-right">{r.state.avgPrice ? <Money value={r.state.avgPrice} currency={ccy} /> : "—"}</td>
       <td className="px-3 py-3 text-right">
-        {r.quote ? (
+        {byValue ? (
+          <>
+            <Money value={r.state.cost} currency={ccy} />
+            <span className="block text-xs text-muted">aplicado</span>
+          </>
+        ) : r.state.avgPrice ? (
+          <Money value={r.state.avgPrice} currency={ccy} />
+        ) : (
+          "—"
+        )}
+      </td>
+      <td className="px-3 py-3 text-right">
+        {r.quote && byValue ? (
+          <span className="block">
+            <QuoteBadge kind={r.quote.kind} asOf={r.quote.asOf.toISOString()} source={r.quote.source} stale={r.quote.stale} compact />
+          </span>
+        ) : r.quote ? (
           <>
             <Money value={r.quote.price} currency={ccy} />
             {r.quote.dailyChangePct ? (
