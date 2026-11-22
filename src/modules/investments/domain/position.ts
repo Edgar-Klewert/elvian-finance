@@ -196,6 +196,8 @@ export function valuePosition(s: PositionState, price: DecimalLike | null, fxNow
   if (!fx) return { price: p, marketValue, marketValueBRL: null, unrealized, unrealizedPct, priceEffectBRL: null, fxEffectBRL: null, unrealizedBRL: null };
   const marketValueBRL = marketValue.times(fx);
   const priceEffectBRL = unrealized.times(fx);
+  // Sem câmbio de alguma compra, o custo em reais é desconhecido: não dá para separar o efeito cambial.
+  if (s.missingFx) return { price: p, marketValue, marketValueBRL, unrealized, unrealizedPct, priceEffectBRL, fxEffectBRL: null, unrealizedBRL: priceEffectBRL };
   const fxEffectBRL = s.cost.times(fx).minus(s.costBRL);
   return { price: p, marketValue, marketValueBRL, unrealized, unrealizedPct, priceEffectBRL, fxEffectBRL, unrealizedBRL: priceEffectBRL.plus(fxEffectBRL) };
 }

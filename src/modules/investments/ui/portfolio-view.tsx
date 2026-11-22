@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { Money } from "@/components/money/money";
 import { getPortfolio, type PortfolioRow } from "../service";
-import { ASSET_CATEGORIES, GROUP_LABEL, type AssetGroup } from "../domain/catalog";
+import { ASSET_CATEGORIES, GROUP_LABEL, isValuedByTotal, type AssetGroup } from "../domain/catalog";
 import { loadOperationFormData } from "../page-data";
 import { NewOperationButton } from "./operation-form";
 import { RefreshQuotesButton } from "./position-actions";
@@ -175,7 +175,7 @@ function Row({ r }: { r: PortfolioRow }) {
   const ccy = r.asset.currency;
   const pnl = r.valuation.unrealized;
   // Renda fixa por valor (CDB, RDB, Caixinha…): quantidade e preço por unidade não dizem nada; mostra aplicações e valor.
-  const byValue = !ASSET_CATEGORIES[r.asset.category].unitBased;
+  const byValue = isValuedByTotal(r.asset.category, r.asset.trackByValue);
   return (
     <tr className="border-b border-border last:border-0 hover:bg-surface-2/40">
       <td className="px-4 py-3">

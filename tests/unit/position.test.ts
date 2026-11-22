@@ -170,3 +170,14 @@ describe("frescor da cotação", () => {
     expect(isStale(new Date("2026-11-23T15:00:00Z"), "MANUAL", false, now)).toBe(true);
   });
 });
+
+describe("valorização sem câmbio de compra", () => {
+  it("não inventa efeito cambial quando falta o câmbio da compra", async () => {
+    const { computePosition, valuePosition } = await import("@/modules/investments/domain/position");
+    const s = computePosition([{ type: "BUY", date: "2026-10-09", quantity: "1", unitPrice: "30" }], false);
+    expect(s.missingFx).toBe(true);
+    const v = valuePosition(s, "28.20", "5");
+    expect(v.fxEffectBRL).toBeNull();
+    expect(v.unrealizedBRL!.toFixed(2)).toBe("-9.00");
+  });
+});

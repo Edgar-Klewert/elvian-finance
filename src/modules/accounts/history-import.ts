@@ -26,6 +26,7 @@ export const accountHistorySchema = z.object({
     institution: z.string().min(1),
     name: z.string().min(1).max(80),
     type: z.enum(["CHECKING", "SAVINGS", "PAYMENT", "INVESTMENT_CASH", "CASH", "OTHER"]),
+    currency: z.string().length(3).default("BRL"),
     openingBalance: signed,
     openingDate: isoDate,
   }),
@@ -56,6 +57,7 @@ export type AccountImportReport = {
   cardPaymentsUnlinked: { date: string; amount: string }[];
   uncategorizedPaths: string[];
   finalBalance: string;
+  currency: string;
   expectedFinalBalance?: string;
   ok: boolean;
 };
@@ -98,8 +100,8 @@ async function run(tx: Prisma.TransactionClient, userId: string, file: AccountHi
 
   // Conta: mesmo nome no mesmo banco; senão, a única conta desse banco e tipo que ainda não tem lançamentos; senão, cria.
   const accounts = await tx.account.findMany({ where: { userId, institutionId: bank.id, archivedAt: null }, include: { _count: { select: { transactions: true } } }, orderBy: { createdAt: "asc" } });
-  const byName = accounts.filter((a) => norm(a.name) === norm(spec.name));
-  const empty = accounts.filter((a) => a.type === spec.type && a._count.transactions === 0);
+  const byName = accounts.filter((a) => norm(a.name) === norm(spec.name) && a.currency === spec.currency);
+  const empty = accounts.filter((a) => a.type === spec.type && a.currency === spec.currency && a._count.transactions === 0);
   let account: Prisma.AccountGetPayload<object> | undefined = byName[0] ?? (empty.length === 1 ? empty[0] : undefined);
   let created = false;
   let previousOpening: AccountImportReport["account"]["previousOpening"];
@@ -108,7 +110,7 @@ async function run(tx: Prisma.TransactionClient, userId: string, file: AccountHi
     account = await tx.account.update({ where: { id: account.id }, data: { openingBalance: dec(D(spec.openingBalance)), openingDate: dateOnly(spec.openingDate) } });
   } else {
     account = await tx.account.create({
-      data: { userId, institutionId: bank.id, name: spec.name, type: spec.type, currency: "BRL", openingBalance: dec(D(spec.openingBalance)), openingDate: dateOnly(spec.openingDate) },
+      data: { userId, institutionId: bank.id, name: spec.name, type: spec.type, currency: spec.currency, openingBalance: dec(D(spec.openingBalance)), openingDate: dateOnly(spec.openingDate) },
     });
     created = true;
   }
@@ -221,6 +223,7 @@ async function run(tx: Prisma.TransactionClient, userId: string, file: AccountHi
     cardPaymentsUnlinked: unlinked,
     uncategorizedPaths: [...missing],
     finalBalance: final.toFixed(2),
+    currency: account.currency,
     expectedFinalBalance: file.expectedFinalBalance,
     ok: !file.expectedFinalBalance || D(file.expectedFinalBalance).equals(final),
   };

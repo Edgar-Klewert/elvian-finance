@@ -23,6 +23,7 @@ export interface AssetOption {
   name: string;
   category: string;
   currency: string;
+  trackByValue?: boolean;
 }
 export interface BrokerOption {
   id: string;
@@ -39,6 +40,7 @@ export interface FixedPosition {
   label: string;
   currency: string;
   category: string;
+  trackByValue?: boolean;
 }
 
 interface Values {
@@ -162,7 +164,8 @@ function OperationForm({
   const isNewAsset = !fixed && (v.assetChoice === NEW || assets.length === 0);
   const currency = fixed?.currency ?? (isNewAsset ? v.currency : (assets.find((a) => a.id === v.assetChoice)?.currency ?? "BRL"));
   const category = (fixed?.category ?? (isNewAsset ? v.category : assets.find((a) => a.id === v.assetChoice)?.category)) as AssetCategoryValue | undefined;
-  const byTotal = category ? isValuedByTotal(category) : false;
+  const trackByValue = !isNewAsset && !!(fixed?.trackByValue ?? assets.find((a) => a.id === v.assetChoice)?.trackByValue);
+  const byTotal = category ? isValuedByTotal(category, trackByValue) : false;
   const f = FIELDS[v.type];
   const needsFx = currency !== "BRL";
 

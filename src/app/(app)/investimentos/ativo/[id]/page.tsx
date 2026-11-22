@@ -33,7 +33,7 @@ export default async function PositionPage({ params }: { params: Promise<{ id: s
   const form = await loadOperationFormData(user.id, market);
   const ccy = p.asset.currency;
   const isBRL = ccy === "BRL";
-  const byTotal = isValuedByTotal(row.asset.category);
+  const byTotal = isValuedByTotal(row.asset.category, row.asset.trackByValue);
   const today = todayIso();
   const s = row.state;
   const v = row.valuation;
@@ -80,7 +80,7 @@ export default async function PositionPage({ params }: { params: Promise<{ id: s
             market={market}
             {...form}
             today={today}
-            fixed={{ positionId: p.id, label: p.asset.ticker ?? p.asset.name, currency: ccy, category: row.asset.category }}
+            fixed={{ positionId: p.id, label: p.asset.ticker ?? p.asset.name, currency: ccy, category: row.asset.category, trackByValue: row.asset.trackByValue }}
           />
         </div>
       </div>

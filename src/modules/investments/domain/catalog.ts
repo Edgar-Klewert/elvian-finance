@@ -45,7 +45,8 @@ export const GROUP_LABEL: Record<AssetGroup, string> = { VARIABLE: "Renda variá
 export const categoriesFor = (market: MarketValue) => CATEGORY_KEYS.filter((k) => ASSET_CATEGORIES[k].market === market);
 
 /** Categorias sem cotação por unidade: o usuário informa o valor total atualizado da posição. */
-export const isValuedByTotal = (c: AssetCategoryValue) => !ASSET_CATEGORIES[c].unitBased;
+/** Renda fixa por valor (CDB, RDB…) ou ativo marcado para acompanhar pelo valor (sem quantidade de cotas). */
+export const isValuedByTotal = (c: AssetCategoryValue, trackByValue = false) => trackByValue || !ASSET_CATEGORIES[c].unitBased;
 
 export const OPERATION_TYPES = ["BUY", "SELL", "DIVIDEND", "JCP", "INTEREST", "AMORTIZATION", "BONUS", "SPLIT", "REVERSE_SPLIT", "FEE"] as const;
 export type OperationTypeValue = (typeof OPERATION_TYPES)[number];

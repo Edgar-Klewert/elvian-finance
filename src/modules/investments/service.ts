@@ -309,7 +309,8 @@ export async function refreshQuotes(db: Db, userId: string, market?: "BR" | "INT
   const open = new Map<string, AssetRef>();
   for (const p of positions) {
     const s = computePosition(p.operations.map(toCalc), p.asset.currency === "BRL");
-    if (s.quantity.gt(0)) open.set(p.assetId, { id: p.assetId, ticker: p.asset.ticker, market: p.asset.market, category: p.asset.category, currency: p.asset.currency });
+    // Ativos acompanhados pelo valor não usam cotação da bolsa (a "quantidade" é o número de aplicações).
+    if (s.quantity.gt(0) && !p.asset.trackByValue) open.set(p.assetId, { id: p.assetId, ticker: p.asset.ticker, market: p.asset.market, category: p.asset.category, currency: p.asset.currency });
   }
   const summary: RefreshSummary = { updated: 0, skippedFresh: 0, notConfigured: [], noProvider: 0, failed: [] };
   const byProvider = new Map<string, AssetRef[]>();
@@ -362,7 +363,7 @@ export interface QuoteInfo {
 
 export interface PortfolioRow {
   positionId: string;
-  asset: { id: string; ticker: string | null; name: string; category: AssetCategoryValue; market: "BR" | "INTL"; currency: string; country: string };
+  asset: { id: string; ticker: string | null; name: string; category: AssetCategoryValue; market: "BR" | "INTL"; currency: string; country: string; trackByValue: boolean };
   broker: { id: string; name: string; color: string };
   state: PositionState;
   quote: QuoteInfo | null;
@@ -419,7 +420,7 @@ export async function getPortfolio(db: Db, userId: string, opts: { market?: "BR"
     const state = computePosition(past.map(toCalc), isBRL);
     const q = quoteBy.get(p.assetId);
     const category = p.asset.category as AssetCategoryValue;
-    const quote: QuoteInfo | null = q ? { price: D(q.price), asOf: q.asOf, kind: q.kind, source: q.source, dailyChangePct: q.dailyChangePct ? D(q.dailyChangePct) : null, stale: isStale(q.asOf, q.kind, isValuedByTotal(category)) } : null;
+    const quote: QuoteInfo | null = q ? { price: D(q.price), asOf: q.asOf, kind: q.kind, source: q.source, dailyChangePct: q.dailyChangePct ? D(q.dailyChangePct) : null, stale: isStale(q.asOf, q.kind, isValuedByTotal(category, p.asset.trackByValue)) } : null;
     const fxNow = isBRL ? new Decimal(1) : (fx[p.asset.currency]?.rate ?? null);
     const valuation = valuePosition(state, quote?.price ?? null, fxNow);
     let valueBRL: Decimal;
@@ -433,7 +434,7 @@ export async function getPortfolio(db: Db, userId: string, opts: { market?: "BR"
     const upcoming = p.operations.filter((o) => toIsoDate(o.date) > today && INCOME_TYPES.has(o.type as OperationTypeValue)).reduce((acc, o) => acc.plus(D(o.amount ?? 0).minus(D(o.taxes))), new Decimal(0));
     rows.push({
       positionId: p.id,
-      asset: { id: p.asset.id, ticker: p.asset.ticker, name: p.asset.name, category, market: p.asset.market, currency: p.asset.currency, country: p.asset.country },
+      asset: { id: p.asset.id, ticker: p.asset.ticker, name: p.asset.name, category, market: p.asset.market, currency: p.asset.currency, country: p.asset.country, trackByValue: p.asset.trackByValue },
       broker: { id: p.broker.id, name: p.broker.name, color: p.broker.color },
       state,
       quote,
@@ -554,7 +555,7 @@ export async function deleteNote(db: Db, userId: string, id: string) {
 }
 
 export async function listAssetsForForm(db: Db, userId: string) {
-  return db.asset.findMany({ where: { userId }, orderBy: [{ market: "asc" }, { ticker: "asc" }, { name: "asc" }], select: { id: true, ticker: true, name: true, market: true, category: true, currency: true } });
+  return db.asset.findMany({ where: { userId }, orderBy: [{ market: "asc" }, { ticker: "asc" }, { name: "asc" }], select: { id: true, ticker: true, name: true, market: true, category: true, currency: true, trackByValue: true } });
 }
 
 // ---------------------------------------------------------------------------

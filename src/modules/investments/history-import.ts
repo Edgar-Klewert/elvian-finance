@@ -17,6 +17,7 @@ import { D, Decimal } from "@/lib/money";
 import { Prisma } from "@/generated/prisma/client";
 import { ASSET_CATEGORIES, BROKER_SUGGESTIONS, type AssetCategoryValue } from "./domain/catalog";
 import { computePosition, PositionError } from "./domain/position";
+import { bcbPtaxProvider } from "@/integrations/fx/bcb-ptax";
 
 const num = z.string().regex(/^\d+(\.\d{1,10})?$/, "Use números como 123.45");
 const isoDate = z.string().refine(isIsoDate, "Data inválida (AAAA-MM-DD)");
@@ -27,6 +28,8 @@ const assetSchema = z.object({
   ticker: z.string().min(1).max(20).nullable(),
   name: z.string().min(1).max(120),
   currency: z.string().length(3).default("BRL"),
+  /** Acompanhar pelo valor (aplicado e atual), sem quantidade de cotas. */
+  trackByValue: z.boolean().optional(),
 });
 
 export const investmentHistorySchema = z.object({
@@ -51,6 +54,8 @@ export const investmentHistorySchema = z.object({
               amount: num.optional(),
               fees: num.optional(),
               taxes: num.optional(),
+              /** R$ por 1 unidade da moeda do ativo. Sem isto, busca a PTAX do dia (Banco Central). */
+              fxRate: num.optional(),
               notes: z.string().max(500).optional(),
             }),
           )
@@ -69,9 +74,25 @@ export type InvestmentImportReport = {
   created: number;
   alreadyImported: number;
   manualConflicts: { position: string; operations: number; replaced: boolean }[];
+  fxMissing: string[];
   moved: { position: string; from: string; to: string }[];
-  positions: { label: string; broker: string; quantity: string; avgPrice: string | null; invested: string; value: string | null; ok: boolean; expected?: string }[];
+  positions: { label: string; broker: string; currency: string; byValue: boolean; quantity: string; avgPrice: string | null; invested: string; value: string | null; ok: boolean; expected?: string }[];
 };
+
+const fxCache = new Map<string, { rate: Decimal; source: string } | null>();
+/** PTAX de venda do Banco Central na data (ou último dia útil anterior). Sem internet, devolve null. */
+async function fxFor(currency: string, date: string) {
+  const key = `${currency}:${date}`;
+  if (!fxCache.has(key)) {
+    try {
+      const r = await bcbPtaxProvider.getRate(currency, date);
+      fxCache.set(key, r.ok ? { rate: r.rate, source: r.source } : null);
+    } catch {
+      fxCache.set(key, null);
+    }
+  }
+  return fxCache.get(key)!;
+}
 
 class Rollback extends Error {
   constructor(public report: InvestmentImportReport) {
@@ -100,7 +121,7 @@ export async function importInvestmentHistory(db: Db, userId: string, raw: unkno
 }
 
 async function run(tx: Prisma.TransactionClient, userId: string, file: InvestmentHistory, replaceManual: boolean): Promise<InvestmentImportReport> {
-  const report: InvestmentImportReport = { applied: false, created: 0, alreadyImported: 0, manualConflicts: [], moved: [], positions: [] };
+  const report: InvestmentImportReport = { applied: false, created: 0, alreadyImported: 0, manualConflicts: [], fxMissing: [], moved: [], positions: [] };
 
   for (const spec of file.positions) {
     const cat = ASSET_CATEGORIES[spec.asset.category as AssetCategoryValue];
@@ -135,8 +156,20 @@ async function run(tx: Prisma.TransactionClient, userId: string, file: Investmen
       ? await tx.asset.findFirst({ where: { userId, market: spec.asset.market, ticker: { equals: spec.asset.ticker, mode: "insensitive" } } })
       : await tx.asset.findFirst({ where: { userId, market: spec.asset.market, ticker: null, name: { equals: spec.asset.name, mode: "insensitive" }, positions: { some: { brokerId: broker.id } } } });
     asset ??= await tx.asset.create({
-      data: { userId, market: spec.asset.market, category: spec.asset.category as AssetCategoryValue, ticker: spec.asset.ticker, name: spec.asset.name, currency: spec.asset.currency, country: spec.asset.market === "BR" ? "BR" : "US" },
+      data: {
+        userId,
+        market: spec.asset.market,
+        category: spec.asset.category as AssetCategoryValue,
+        ticker: spec.asset.ticker,
+        name: spec.asset.name,
+        currency: spec.asset.currency,
+        country: spec.asset.market === "BR" ? "BR" : "US",
+        trackByValue: spec.asset.trackByValue ?? false,
+      },
     });
+    if (spec.asset.trackByValue !== undefined && asset.trackByValue !== spec.asset.trackByValue) {
+      asset = await tx.asset.update({ where: { id: asset.id }, data: { trackByValue: spec.asset.trackByValue } });
+    }
     const position = await tx.position.upsert({ where: { assetId_brokerId: { assetId: asset.id, brokerId: broker.id } }, create: { userId, assetId: asset.id, brokerId: broker.id }, update: {} });
     const label = asset.ticker ?? asset.name;
 
@@ -159,10 +192,29 @@ async function run(tx: Prisma.TransactionClient, userId: string, file: Investmen
       const externalId = `${file.keyPrefix}:${spec.key}:${op.date}:${n}`;
       if (imported.has(externalId)) {
         report.alreadyImported++;
+        const prev = existing.find((o) => o.externalId === externalId);
+        if (prev && !prev.fxRate && asset.currency !== "BRL") {
+          const fx = op.fxRate ? { rate: D(op.fxRate), source: "Informado" } : await fxFor(asset.currency, op.date);
+          if (fx) await tx.investmentOperation.update({ where: { id: prev.id }, data: { fxRate: dec(fx.rate, 10), fxSource: fx.source } });
+          else report.fxMissing.push(`${label} ${op.date}`);
+        }
         continue;
+      }
+      let fxRate: Decimal | null = op.fxRate ? D(op.fxRate) : null;
+      let fxSource: string | null = op.fxRate ? "Informado" : null;
+      if (!fxRate && asset.currency !== "BRL") {
+        const fx = await fxFor(asset.currency, op.date);
+        if (fx) {
+          fxRate = fx.rate;
+          fxSource = fx.source;
+        } else {
+          report.fxMissing.push(`${label} ${op.date}`);
+        }
       }
       await tx.investmentOperation.create({
         data: {
+          fxRate: fxRate ? dec(fxRate, 10) : null,
+          fxSource,
           userId,
           positionId: position.id,
           type: op.type,
@@ -218,6 +270,8 @@ async function run(tx: Prisma.TransactionClient, userId: string, file: Investmen
     report.positions.push({
       label,
       broker: broker.name,
+      currency: asset.currency,
+      byValue: asset.trackByValue || !cat.unitBased,
       quantity: state.quantity.toString(),
       avgPrice: state.avgPrice ? state.avgPrice.toFixed(2) : null,
       invested: state.cost.toFixed(2),
