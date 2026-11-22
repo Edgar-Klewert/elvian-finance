@@ -156,8 +156,9 @@ export interface TransactionRow {
   counterpart: { id: string; name: string } | null;
 }
 
-export async function listTransactions(db: Db, userId: string, f: TransactionFilters) {
+export async function listTransactions(db: Db, userId: string, f: TransactionFilters, scope?: { currency: "BRL" | "FOREIGN" }) {
   const where = buildWhere(userId, f);
+  if (scope) where.account = { ...(where.account as Prisma.AccountWhereInput | undefined), currency: scope.currency === "BRL" ? "BRL" : { not: "BRL" } };
   const page = f.page ?? 1;
   const [total, rows] = await Promise.all([
     db.transaction.count({ where }),
@@ -264,8 +265,8 @@ export async function incomeExpenseSummary(db: Db, userId: string, opts: { month
   return { currency, series, current, expenseByCategory: categories("EXPENSE"), incomeByCategory: categories("INCOME") };
 }
 
-export async function recentTransactions(db: Db, userId: string, take = 8) {
-  const { items } = await listTransactions(db, userId, { page: 1 } as TransactionFilters);
+export async function recentTransactions(db: Db, userId: string, take = 8, scope?: { currency: "BRL" | "FOREIGN" }) {
+  const { items } = await listTransactions(db, userId, { page: 1 } as TransactionFilters, scope);
   return items.slice(0, take);
 }
 

@@ -11,7 +11,7 @@ export interface NavItem {
 }
 
 export const NAVIGATION: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/dashboard", label: "Início", icon: LayoutDashboard },
   { href: "/contas", label: "Contas", icon: Landmark },
   {
     href: "/investimentos",
