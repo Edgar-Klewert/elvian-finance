@@ -390,6 +390,8 @@ export interface PortfolioSummary {
     fxEffectBRL: Decimal;
     positionsAtCost: number;
   };
+  /** Totais na moeda original dos ativos (ex.: carteira em dólar), sem conversão. */
+  byCurrency: { currency: string; value: Decimal; cost: Decimal; unrealized: Decimal; realized: Decimal; income: Decimal }[];
   fx: Record<string, FxInfo | null>;
 }
 
@@ -455,7 +457,21 @@ export async function getPortfolio(db: Db, userId: string, opts: { market?: "BR"
   openRows.sort((a, b) => b.valueBRL.comparedTo(a.valueBRL));
 
   const sum = (f: (r: PortfolioRow) => Decimal | null, list = rows) => list.reduce((a, r) => a.plus(f(r) ?? 0), new Decimal(0));
+  const rowCurrencies = [...new Set(rows.map((r) => r.asset.currency))].sort();
+  const byCurrency = rowCurrencies.map((currency) => {
+    const open = openRows.filter((r) => r.asset.currency === currency);
+    const all = rows.filter((r) => r.asset.currency === currency);
+    return {
+      currency,
+      value: sum((r) => r.valuation.marketValue ?? r.state.cost, open),
+      cost: sum((r) => r.state.cost, open),
+      unrealized: sum((r) => r.valuation.unrealized, open),
+      realized: sum((r) => r.state.realized, all),
+      income: sum((r) => r.state.incomeNet, all),
+    };
+  });
   return {
+    byCurrency,
     rows: openRows,
     closedRows,
     totals: {

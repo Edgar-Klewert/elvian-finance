@@ -19,7 +19,9 @@ import { NoQuote, QuoteBadge } from "./quote-badge";
 /** Carteira de um mercado (Brasil ou exterior). Todos os números vêm do histórico de operações. */
 export async function PortfolioView({ userId, market, group }: { userId: string; market: "BR" | "INTL"; group?: string }) {
   const [portfolio, form] = await Promise.all([getPortfolio(db, userId, { market }), loadOperationFormData(userId, market)]);
-  const { rows, totals, fx, closedRows } = portfolio;
+  const { rows, totals, fx, closedRows, byCurrency } = portfolio;
+  // No exterior, a carteira é mostrada na moeda dos ativos (ex.: dólar); reais ficam como referência.
+  const native = market === "INTL" && byCurrency.length === 1 ? byCurrency[0]! : null;
   const groups = market === "BR" ? (["VARIABLE", "FIXED", "OTHER"] as AssetGroup[]) : [];
   const activeGroup = groups.includes(group as AssetGroup) ? (group as AssetGroup) : null;
   const visible = activeGroup ? rows.filter((r) => ASSET_CATEGORIES[r.asset.category].group === activeGroup) : rows;
@@ -27,7 +29,8 @@ export async function PortfolioView({ userId, market, group }: { userId: string;
 
   // Alocação por categoria (em reais)
   const alloc = new Map<string, Decimal>();
-  for (const r of rows) alloc.set(r.asset.category, (alloc.get(r.asset.category) ?? new Decimal(0)).plus(r.valueBRL));
+  for (const r of rows) alloc.set(r.asset.category, (alloc.get(r.asset.category) ?? new Decimal(0)).plus(native ? (r.valuation.marketValue ?? r.state.cost) : r.valueBRL));
+  const allocTotal = native ? native.value : totals.valueBRL;
   const allocList = [...alloc.entries()].sort((a, b) => b[1].comparedTo(a[1]));
 
   const actions = (
@@ -63,12 +66,32 @@ export async function PortfolioView({ userId, market, group }: { userId: string;
       <section aria-label="Resumo" className="mb-8 grid gap-6 lg:grid-cols-[1.2fr_1fr]">
         <div className="grid content-start gap-1">
           <p className="text-sm text-muted">Valor da carteira</p>
-          <Money value={totals.valueBRL} className="font-[family-name:var(--font-figure)] text-5xl font-medium tracking-tight" />
-          <dl className="mt-4 grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:grid-cols-4">
-            <Stat label="Custo">{<Money value={totals.costBRL} />}</Stat>
-            <Stat label="Não realizado">{<Money value={totals.unrealizedBRL} signed tone="auto" />}</Stat>
-            <Stat label="Realizado (vendas)">{<Money value={totals.realizedBRL} signed tone="auto" />}</Stat>
-            <Stat label="Proventos recebidos">{<Money value={totals.incomeBRL} />}</Stat>
+          {native ? (
+            <>
+              <Money value={native.value} currency={native.currency} className="font-[family-name:var(--font-figure)] text-5xl font-medium tracking-tight" />
+              <p className="text-sm text-muted">
+                ≈ <Money value={totals.valueBRL} /> no câmbio de hoje
+              </p>
+              <dl className="mt-4 grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:grid-cols-4">
+                <Stat label="Aplicado">{<Money value={native.cost} currency={native.currency} />}</Stat>
+                <Stat label="Rendimento">{<Money value={native.unrealized} currency={native.currency} signed tone="auto" />}</Stat>
+                <Stat label="Realizado (vendas)">{<Money value={native.realized} currency={native.currency} signed tone="auto" />}</Stat>
+                <Stat label="Proventos recebidos">{<Money value={native.income} currency={native.currency} />}</Stat>
+              </dl>
+              <p className="mt-4 text-xs text-muted">Em reais, separando o que veio do ativo e o que veio do dólar</p>
+            </>
+          ) : (
+            <Money value={totals.valueBRL} className="font-[family-name:var(--font-figure)] text-5xl font-medium tracking-tight" />
+          )}
+          <dl className={cn("grid grid-cols-2 gap-x-8 gap-y-3 text-sm sm:grid-cols-4", native ? "mt-1" : "mt-4")}>
+            {native ? null : (
+              <>
+                <Stat label="Custo">{<Money value={totals.costBRL} />}</Stat>
+                <Stat label="Não realizado">{<Money value={totals.unrealizedBRL} signed tone="auto" />}</Stat>
+                <Stat label="Realizado (vendas)">{<Money value={totals.realizedBRL} signed tone="auto" />}</Stat>
+                <Stat label="Proventos recebidos">{<Money value={totals.incomeBRL} />}</Stat>
+              </>
+            )}
             {market === "INTL" ? (
               <>
                 <Stat label="Variação dos ativos">{<Money value={totals.priceEffectBRL} signed tone="auto" />}</Stat>
@@ -98,7 +121,7 @@ export async function PortfolioView({ userId, market, group }: { userId: string;
           <h2 className="mb-3 text-sm font-semibold">Alocação por categoria</h2>
           <ul className="grid gap-2.5">
             {allocList.map(([cat, v]) => {
-              const pct = totals.valueBRL.gt(0) ? v.div(totals.valueBRL) : null;
+              const pct = allocTotal.gt(0) ? v.div(allocTotal) : null;
               return (
                 <li key={cat} className="grid gap-1">
                   <span className="flex justify-between text-sm">
@@ -133,7 +156,7 @@ export async function PortfolioView({ userId, market, group }: { userId: string;
               <th className="px-3 py-2.5 text-right font-medium">Quantidade</th>
               <th className="px-3 py-2.5 text-right font-medium">Preço médio</th>
               <th className="px-3 py-2.5 text-right font-medium">Cotação</th>
-              <th className="px-3 py-2.5 text-right font-medium">Valor (R$)</th>
+              <th className="px-3 py-2.5 text-right font-medium">{native ? `Valor (${native.currency})` : "Valor (R$)"}</th>
               <th className="px-3 py-2.5 text-right font-medium">Resultado</th>
               <th className="px-3 py-2.5 text-right font-medium">% carteira</th>
               <th className="px-3 py-2.5 text-right font-medium">Proventos</th>
@@ -142,7 +165,7 @@ export async function PortfolioView({ userId, market, group }: { userId: string;
           </thead>
           <tbody>
             {visible.map((r) => (
-              <Row key={r.positionId} r={r} />
+              <Row key={r.positionId} r={r} native={!!native} />
             ))}
           </tbody>
         </table>
@@ -159,7 +182,8 @@ export async function PortfolioView({ userId, market, group }: { userId: string;
                     {r.asset.ticker ?? r.asset.name} · {r.broker.name}
                   </span>
                   <span className="text-muted">
-                    Realizado <Money value={r.state.realizedBRL} signed tone="auto" />
+                    Realizado{" "}
+                    {native ? <Money value={r.state.realized} currency={r.asset.currency} signed tone="auto" /> : <Money value={r.state.realizedBRL} signed tone="auto" />}
                   </span>
                 </Link>
               </li>
@@ -171,7 +195,7 @@ export async function PortfolioView({ userId, market, group }: { userId: string;
   );
 }
 
-function Row({ r }: { r: PortfolioRow }) {
+function Row({ r, native }: { r: PortfolioRow; native: boolean }) {
   const ccy = r.asset.currency;
   const pnl = r.valuation.unrealized;
   // Renda fixa por valor (CDB, RDB, Caixinha…): quantidade e preço por unidade não dizem nada; mostra aplicações e valor.
@@ -225,13 +249,22 @@ function Row({ r }: { r: PortfolioRow }) {
         )}
       </td>
       <td className="px-3 py-3 text-right">
-        <Money value={r.valueBRL} />
+        {native ? (
+          <>
+            <Money value={r.valuation.marketValue ?? r.state.cost} currency={ccy} />
+            <span className="block text-xs text-muted">
+              ≈ <Money value={r.valueBRL} />
+            </span>
+          </>
+        ) : (
+          <Money value={r.valueBRL} />
+        )}
         {r.valuedAtCost ? <span className="block text-xs text-[#c98436]">pelo custo</span> : null}
       </td>
       <td className="px-3 py-3 text-right">
         {pnl ? (
           <>
-            <Money value={r.asset.currency === "BRL" ? pnl : (r.valuation.unrealizedBRL ?? pnl)} signed tone="auto" />
+            {native || r.asset.currency === "BRL" ? <Money value={pnl} currency={ccy} signed tone="auto" /> : <Money value={r.valuation.unrealizedBRL ?? pnl} signed tone="auto" />}
             {r.valuation.unrealizedPct ? <span className={cn("block text-xs tabular", r.valuation.unrealizedPct.isNegative() ? "text-negative" : "text-positive")}>{formatPercent(r.valuation.unrealizedPct)}</span> : null}
           </>
         ) : (

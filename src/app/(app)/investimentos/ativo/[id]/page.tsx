@@ -86,14 +86,28 @@ export default async function PositionPage({ params }: { params: Promise<{ id: s
       </div>
 
       <section className="mb-10 grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
-        <Big label="Valor atual (R$)">
-          <Money value={row.valueBRL} className="font-[family-name:var(--font-figure)] text-4xl font-medium tracking-tight" />
+        <Big label={isBRL ? "Valor atual (R$)" : `Valor atual (${ccy})`}>
+          {isBRL ? (
+            <Money value={row.valueBRL} className="font-[family-name:var(--font-figure)] text-4xl font-medium tracking-tight" />
+          ) : (
+            <>
+              <Money value={v.marketValue ?? s.cost} currency={ccy} className="font-[family-name:var(--font-figure)] text-4xl font-medium tracking-tight" />
+              <span className="block text-sm text-muted">
+                ≈ <Money value={row.valueBRL} />
+              </span>
+            </>
+          )}
           {row.valuedAtCost ? <span className="block text-sm text-[#c98436]">Sem cotação: exibido pelo custo</span> : null}
         </Big>
         <Big label="Resultado não realizado">
           {v.unrealized ? (
             <>
-              <Money value={isBRL ? v.unrealized : (v.unrealizedBRL ?? v.unrealized)} signed tone="auto" className="text-2xl font-medium" />
+              <Money value={v.unrealized} currency={ccy} signed tone="auto" className="text-2xl font-medium" />
+              {!isBRL && v.unrealizedBRL ? (
+                <span className="block text-sm text-muted">
+                  em reais: <Money value={v.unrealizedBRL} signed tone="auto" />
+                </span>
+              ) : null}
               {v.unrealizedPct ? <span className={cn("block text-sm tabular", v.unrealizedPct.isNegative() ? "text-negative" : "text-positive")}>{formatPercent(v.unrealizedPct)} sobre o custo</span> : null}
             </>
           ) : (
