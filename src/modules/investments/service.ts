@@ -310,7 +310,7 @@ export async function refreshQuotes(db: Db, userId: string, market?: "BR" | "INT
   for (const p of positions) {
     const s = computePosition(p.operations.map(toCalc), p.asset.currency === "BRL");
     // Ativos acompanhados pelo valor não usam cotação da bolsa (a "quantidade" é o número de aplicações).
-    if (s.quantity.gt(0) && !p.asset.trackByValue) open.set(p.assetId, { id: p.assetId, ticker: p.asset.ticker, market: p.asset.market, category: p.asset.category, currency: p.asset.currency });
+    if (s.quantity.gt(0) && !isValuedByTotal(p.asset.category as AssetCategoryValue, p.asset.trackByValue)) open.set(p.assetId, { id: p.assetId, ticker: p.asset.ticker, market: p.asset.market, category: p.asset.category, currency: p.asset.currency });
   }
   const summary: RefreshSummary = { updated: 0, skippedFresh: 0, notConfigured: [], noProvider: 0, failed: [] };
   const byProvider = new Map<string, AssetRef[]>();

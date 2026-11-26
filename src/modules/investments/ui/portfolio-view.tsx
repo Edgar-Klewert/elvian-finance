@@ -13,7 +13,7 @@ import { getPortfolio, type PortfolioRow } from "../service";
 import { ASSET_CATEGORIES, GROUP_LABEL, isValuedByTotal, type AssetGroup } from "../domain/catalog";
 import { loadOperationFormData } from "../page-data";
 import { NewOperationButton } from "./operation-form";
-import { RefreshQuotesButton } from "./position-actions";
+import { AutoRefreshQuotes, RefreshQuotesButton } from "./position-actions";
 import { NoQuote, QuoteBadge } from "./quote-badge";
 
 /** Carteira de um mercado (Brasil ou exterior). Todos os números vêm do histórico de operações. */
@@ -35,7 +35,12 @@ export async function PortfolioView({ userId, market, group }: { userId: string;
 
   const actions = (
     <div className="flex flex-wrap gap-2">
-      {rows.length ? <RefreshQuotesButton market={market} /> : null}
+      {rows.length ? (
+        <>
+          <AutoRefreshQuotes market={market} />
+          <RefreshQuotesButton market={market} />
+        </>
+      ) : null}
       <NewOperationButton market={market} {...form} today={todayIso()} />
     </div>
   );

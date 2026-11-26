@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { RefreshCw, Tag, Trash2 } from "lucide-react";
@@ -11,6 +11,33 @@ import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog, Sheet } from "@/components/ui/sheet";
 import { FormMessage } from "@/components/ui/form-message";
 import { addNoteAction, deleteNoteAction, deleteOperationAction, refreshQuotesAction, setManualPriceAction } from "../actions";
+
+/**
+ * Atualiza as cotações sozinho ao abrir a carteira (no máximo a cada 15 min por navegador; o servidor
+ * também respeita o cache por ativo). Silencioso: só recarrega a tela se algo mudou.
+ */
+export function AutoRefreshQuotes({ market }: { market: "BR" | "INTL" }) {
+  const router = useRouter();
+  useEffect(() => {
+    const key = `pfh:quotes:${market}`;
+    let last = 0;
+    try {
+      last = Number(sessionStorage.getItem(key) ?? 0);
+    } catch {
+      /* sem armazenamento: segue */
+    }
+    if (Date.now() - last < 15 * 60_000) return;
+    try {
+      sessionStorage.setItem(key, String(Date.now()));
+    } catch {
+      /* ignora */
+    }
+    void refreshQuotesAction(market).then((r) => {
+      if (r.ok && r.data.updated) router.refresh();
+    });
+  }, [market, router]);
+  return null;
+}
 
 export function RefreshQuotesButton({ market }: { market: "BR" | "INTL" }) {
   const router = useRouter();
@@ -27,8 +54,8 @@ export function RefreshQuotesButton({ market }: { market: "BR" | "INTL" }) {
           const parts: string[] = [];
           if (s.updated) parts.push(`${s.updated} cotação(ões) atualizada(s)`);
           if (s.skippedFresh) parts.push(`${s.skippedFresh} já recente(s)`);
-          if (s.notConfigured.length) parts.push(`fonte não configurada: ${s.notConfigured.join(", ")}`);
-          if (s.noProvider) parts.push(`${s.noProvider} sem fonte automática (use preço manual)`);
+          if (s.notConfigured.length) parts.push(`para buscar sozinho, falta configurar: ${s.notConfigured.join(", ")} (veja Configurações → Integrações)`);
+          if (s.noProvider) parts.push(`${s.noProvider} sem fonte automática (use “Atualizar valor” no ativo)`);
           if (s.failed.length) parts.push(`falha em ${s.failed.map((f) => f.ticker).join(", ")}`);
           const msg = parts.join(" · ") || "Nenhuma posição aberta.";
           if (s.updated) toast.success(msg);
