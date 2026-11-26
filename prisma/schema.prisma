@@ -454,6 +454,8 @@ model PriceQuote {
   kind           QuoteKind
   source         String
   dailyChangePct Decimal?  @db.Decimal(12, 6)
+  /// Preço de mercado no momento (ativos acompanhados pelo valor: base para corrigir o valor pela variação).
+  refPrice       Decimal?  @db.Decimal(28, 10)
   createdAt      DateTime  @default(now())
 
   @@index([assetId, asOf])
