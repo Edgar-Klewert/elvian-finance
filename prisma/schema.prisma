@@ -612,6 +612,8 @@ model Debt {
   paidInstallmentsStart Int        @default(0)
   installmentAmount     Decimal?   @db.Decimal(19, 4)
   dueDay                Int?
+  /// Vencimento da 1ª parcela (base do cronograma).
+  firstDueDate          DateTime?  @db.Date
   contractDate          DateTime?  @db.Date
   notes                 String?
   archivedAt            DateTime?

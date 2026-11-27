@@ -66,3 +66,13 @@ describe("nome da fatura pelo vencimento", () => {
     expect(invoiceDueMonth("2026-11", 3, 10)).toBe("2026-11");
   });
 });
+
+describe("cronograma de parcelas de dívida", () => {
+  it("marca pagas, atrasadas, próxima e a vencer", async () => {
+    const { installmentSchedule } = await import("@/modules/debts/domain/debt");
+    const s = installmentSchedule({ totalInstallments: 4, installmentAmount: null, originalAmount: "400", firstDueDate: "2026-10-31", dueDay: 31, startDate: "2026-10-01", paidInstallmentsStart: 0 }, 1, "2026-12-05");
+    expect(s.map((p) => p.due)).toEqual(["2026-10-31", "2026-11-30", "2026-12-31", "2027-01-31"]);
+    expect(s.map((p) => p.status)).toEqual(["PAID", "OVERDUE", "NEXT", "UPCOMING"]);
+    expect(s[0]!.amount.toFixed(2)).toBe("100.00");
+  });
+});
