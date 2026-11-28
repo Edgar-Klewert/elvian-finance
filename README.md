@@ -113,3 +113,7 @@ pnpm card:import private/meu-cartao.json --aplicar  # grava
 ```
 
 O formato está em `src/modules/cards/history-import.ts`. Pode rodar de novo sem duplicar nada.
+
+## Segurança ao publicar
+
+Segredos (`.env`), dados reais (`private/`) e documentos financeiros nunca vão para o Git. Antes de cada commit e push, a verificação `pnpm check:seguranca` roda sozinha e bloqueia o envio se encontrar chave, senha ou dado pessoal. Os modelos de importação com dados fictícios estão em `examples/importacao/`. Mais detalhes em `docs/security.md`.

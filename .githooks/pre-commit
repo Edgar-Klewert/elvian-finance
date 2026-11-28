@@ -1,0 +1,3 @@
+#!/bin/sh
+# Bloqueia commits com segredos ou dados pessoais.
+node scripts/check-seguranca.mjs --staged || exit 1

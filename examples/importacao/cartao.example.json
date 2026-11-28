@@ -1,0 +1,42 @@
+{
+ "version": 1,
+ "source": "EXEMPLO FICTÍCIO — Cartão Exemplo [DEMO]",
+ "card": {
+  "match": "exemplo",
+  "keyPrefix": "exemplo-0000",
+  "brand": "MASTERCARD",
+  "last4": "0000",
+  "limit": "1000.00",
+  "closingDay": 28,
+  "dueDay": 5,
+  "issuer": "Banco Exemplo"
+ },
+ "purchases": [
+  {
+   "date": "2026-01-10",
+   "description": "Mercado Exemplo [DEMO]",
+   "amount": "120.50",
+   "installments": 1,
+   "category": "Alimentação/Mercado"
+  },
+  {
+   "date": "2026-01-15",
+   "description": "Loja Exemplo [DEMO]",
+   "amount": "300.00",
+   "installments": 3,
+   "category": "Compras"
+  }
+ ],
+ "payments": [
+  {
+   "invoiceMonth": "2026-01",
+   "date": "2026-02-05",
+   "amount": "220.50"
+  }
+ ],
+ "expectedInvoiceCharges": {
+  "2026-01": "220.50",
+  "2026-02": "100.00",
+  "2026-03": "100.00"
+ }
+}

@@ -1,0 +1,77 @@
+{
+ "version": 1,
+ "source": "EXEMPLO FICTÍCIO",
+ "keyPrefix": "exemplo-inv",
+ "positions": [
+  {
+   "key": "petr4",
+   "broker": "Corretora Exemplo",
+   "asset": {
+    "market": "BR",
+    "category": "STOCK_BR",
+    "ticker": "PETR4",
+    "name": "Petrobras PN [DEMO]"
+   },
+   "operations": [
+    {
+     "type": "BUY",
+     "date": "2026-01-10",
+     "quantity": "10",
+     "unitPrice": "35.00"
+    }
+   ],
+   "expected": {
+    "quantity": "10"
+   }
+  },
+  {
+   "key": "cdb",
+   "broker": "Corretora Exemplo",
+   "asset": {
+    "market": "BR",
+    "category": "CDB",
+    "ticker": null,
+    "name": "CDB Exemplo 110% CDI [DEMO]"
+   },
+   "operations": [
+    {
+     "type": "BUY",
+     "date": "2026-01-10",
+     "quantity": "1",
+     "unitPrice": "1000.00"
+    }
+   ],
+   "quote": {
+    "totalValue": "1012.30",
+    "asOf": "2026-02-01T12:00:00-03:00",
+    "source": "Exemplo"
+   }
+  },
+  {
+   "key": "voo",
+   "broker": "Corretora Exterior Exemplo",
+   "asset": {
+    "market": "INTL",
+    "category": "ETF_INTL",
+    "ticker": "VOO",
+    "name": "Vanguard S&P 500 ETF [DEMO]",
+    "currency": "USD",
+    "trackByValue": true
+   },
+   "operations": [
+    {
+     "type": "BUY",
+     "date": "2026-01-12",
+     "quantity": "1",
+     "unitPrice": "50.00",
+     "fxRate": "5.00"
+    }
+   ],
+   "quote": {
+    "totalValue": "51.20",
+    "asOf": "2026-02-01T12:00:00-03:00",
+    "source": "Exemplo"
+   }
+  }
+ ]
+}

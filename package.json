@@ -18,7 +18,9 @@
     "postinstall": "prisma generate",
     "card:import": "tsx scripts/import-card-history.ts",
     "inv:import": "tsx scripts/import-investments.ts",
-    "conta:import": "tsx scripts/import-account-history.ts"
+    "conta:import": "tsx scripts/import-account-history.ts",
+    "check:seguranca": "node scripts/check-seguranca.mjs",
+    "prepare": "node scripts/setup-hooks.mjs"
   },
   "dependencies": {
     "@fontsource-variable/newsreader": "^5.3.0",

@@ -1,6 +1,52 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+# =====================================================================
+# Personal Finance Hub — o que NUNCA vai para o Git
+# Regra geral: segredos, dados pessoais e dados financeiros reais ficam
+# só na máquina. O repositório tem apenas código e exemplos fictícios.
+# =====================================================================
 
-# dependencies
+# --- Segredos e configuração local --------------------------------------
+# Só o modelo .env.example é versionado (sem valores reais).
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+id_rsa*
+*.secret
+secrets/
+
+# --- Dados pessoais e financeiros reais ---------------------------------
+# Arquivos de importação, extratos, faturas, notas de corretagem, prints.
+/private/
+/dados/
+/imports/
+/exports/
+/uploads/
+*.ofx
+*.qfx
+*.pdf
+*.xlsx
+*.xls
+*.zip
+# CSVs reais: os exemplos versionados ficam em examples/ com o sufixo .example.csv
+*.csv
+!*.example.csv
+
+# --- Banco de dados e backups -------------------------------------------
+/backups/
+*.dump
+*.backup
+*.bak
+*.age
+*.sqlite
+*.sqlite3
+*.db
+# (as migrations do Prisma, prisma/migrations/**/migration.sql, são código e são versionadas)
+
+# --- Dependências e build -----------------------------------------------
 /node_modules
 /.pnp
 .pnp.*
@@ -9,45 +55,31 @@
 !.yarn/plugins
 !.yarn/releases
 !.yarn/versions
-
-# testing
-/coverage
-
-# next.js
 /.next/
 /out/
-
-# production
 /build
+/src/generated/
+*.tsbuildinfo
+next-env.d.ts
+.vercel
 
-# misc
-.DS_Store
-*.pem
+# --- Testes e relatórios ------------------------------------------------
+/coverage
+/test-results/
+/playwright-report/
 
-# debug
+# --- Logs ---------------------------------------------------------------
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
-.env*
-
-# vercel
-.vercel
-
-# typescript
-*.tsbuildinfo
-next-env.d.ts
-!.env.example
-
-# prisma client gerado
-/src/generated/
-
-# backups locais
-/backups/
-*.dump
-*.age
-
-# dados financeiros reais para importação (nunca versionar)
-/private/
+# --- Sistema e editores -------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp

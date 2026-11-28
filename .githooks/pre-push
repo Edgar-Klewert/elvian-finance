@@ -1,0 +1,3 @@
+#!/bin/sh
+# Confere tudo o que vai ser publicado antes do push.
+node scripts/check-seguranca.mjs || exit 1

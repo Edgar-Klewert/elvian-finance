@@ -32,3 +32,28 @@
 - Criptografia dos arquivos de backup e teste automático de restauração.
 - Varredura de segredos no pre-commit (gitleaks) e auditoria de dependências no CI.
 - Guia de hospedagem com HTTPS (Caddy) e firewall.
+
+## Publicação no Git: o que fica de fora
+
+O repositório guarda **só código e exemplos fictícios**. Fica fora do Git (ver `.gitignore`):
+
+- `.env` e qualquer `.env.*`, com senhas, chaves de API e segredos. O modelo versionado é o `.env.example`, sem valores reais.
+- `private/`: arquivos de importação com dados reais (faturas, extratos, investimentos) e a lista de termos pessoais.
+- PDFs, planilhas, OFX, CSVs reais, ZIPs, backups e dumps do banco.
+
+Para ver o formato dos arquivos de importação, use os modelos fictícios de `examples/importacao/`.
+
+### Verificação automática antes de commit e push
+
+`pnpm check:seguranca` confere os arquivos versionados e procura:
+
+- arquivos proibidos (como `.env`, `private/` e PDFs);
+- os valores reais do seu `.env`;
+- os termos de `private/identificadores.txt` (nome, e-mail, CPF, número de conta, finais de cartão: um por linha);
+- padrões de CPF, número de cartão, chave privada e chave de API em URL.
+
+Os hooks em `.githooks/` rodam essa verificação sozinhos em todo `git commit` (só os arquivos do commit) e em todo `git push` (todos). Eles são ativados no `pnpm install`. Para ativar manualmente: `git config core.hooksPath .githooks`.
+
+### Autor dos commits
+
+Use o e-mail privado do GitHub (`ID+usuario@users.noreply.github.com`) como e-mail dos commits deste repositório. Assim o seu e-mail pessoal não fica público no histórico.

@@ -1,0 +1,36 @@
+{
+ "version": 1,
+ "source": "EXEMPLO FICTÍCIO",
+ "keyPrefix": "exemplo-conta",
+ "account": {
+  "institution": "Banco Exemplo",
+  "name": "Conta corrente",
+  "type": "CHECKING",
+  "currency": "BRL",
+  "openingBalance": "1000.00",
+  "openingDate": "2026-01-01"
+ },
+ "transactions": [
+  {
+   "date": "2026-01-05",
+   "kind": "INCOME",
+   "amount": "2500.00",
+   "description": "Salário [DEMO]",
+   "category": "Salário"
+  },
+  {
+   "date": "2026-01-06",
+   "kind": "EXPENSE",
+   "amount": "-45.90",
+   "description": "Pix – Padaria Exemplo [DEMO]",
+   "category": "Alimentação/Restaurantes"
+  },
+  {
+   "date": "2026-01-10",
+   "kind": "INVESTMENT_OUT",
+   "amount": "-500.00",
+   "description": "Aplicação CDB [DEMO]"
+  }
+ ],
+ "expectedFinalBalance": "2954.10"
+}
