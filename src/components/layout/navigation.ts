@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, BarChart3, Building2, CalendarClock, CreditCard, Globe2, Landmark, LayoutDashboard,
+  ArrowLeftRight, Banknote, BarChart3, PiggyBank, Building2, CalendarClock, CreditCard, Globe2, Landmark, LayoutDashboard,
   Flag, Receipt, Scale, Settings, TrendingUp, Wallet, type LucideIcon,
 } from "lucide-react";
 
@@ -13,6 +13,8 @@ export interface NavItem {
 export const NAVIGATION: NavItem[] = [
   { href: "/dashboard", label: "Início", icon: LayoutDashboard },
   { href: "/contas", label: "Contas", icon: Landmark },
+  { href: "/salario", label: "Salário", icon: Banknote },
+  { href: "/fgts", label: "FGTS", icon: PiggyBank },
   {
     href: "/investimentos",
     label: "Investimentos",

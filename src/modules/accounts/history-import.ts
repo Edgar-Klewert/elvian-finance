@@ -14,6 +14,7 @@ import { dateOnly, isIsoDate, toIsoDate } from "@/lib/dates";
 import { D, Decimal } from "@/lib/money";
 import { Prisma } from "@/generated/prisma/client";
 import { isSignConsistent, TRANSACTION_KINDS } from "@/modules/transactions/domain/rules";
+import { BANK_SUGGESTIONS } from "./domain/catalog";
 
 const signed = z.string().regex(/^-?\d+(\.\d{1,2})?$/);
 const isoDate = z.string().refine(isIsoDate, "Data inválida (AAAA-MM-DD)");
@@ -95,8 +96,11 @@ export async function importAccountHistory(db: Db, userId: string, raw: unknown,
 async function run(tx: Prisma.TransactionClient, userId: string, file: AccountHistory): Promise<AccountImportReport> {
   const spec = file.account;
 
+  const suggestion = BANK_SUGGESTIONS.find((b) => norm(b.name) === norm(spec.institution));
   let bank = await tx.institution.findFirst({ where: { userId, kind: "BANK", name: { equals: spec.institution, mode: "insensitive" } } });
-  bank ??= await tx.institution.create({ data: { userId, kind: "BANK", name: spec.institution, color: "#820ad1" } });
+  bank ??= await tx.institution.create({ data: { userId, kind: "BANK", name: suggestion?.name ?? spec.institution, color: suggestion?.color ?? "#5a6f74" } });
+  // Corrige a cor de instituições criadas por versões anteriores desta importação (todas em roxo).
+  if (suggestion && bank.color === "#820ad1" && suggestion.color !== bank.color) bank = await tx.institution.update({ where: { id: bank.id }, data: { color: suggestion.color } });
 
   // Conta: mesmo nome no mesmo banco; senão, a única conta desse banco e tipo que ainda não tem lançamentos; senão, cria.
   const accounts = await tx.account.findMany({ where: { userId, institutionId: bank.id, archivedAt: null }, include: { _count: { select: { transactions: true } } }, orderBy: { createdAt: "asc" } });

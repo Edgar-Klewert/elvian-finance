@@ -15,7 +15,13 @@ import { Sheet } from "@/components/ui/sheet";
 import { FormMessage } from "@/components/ui/form-message";
 import { accountInputSchema, type AccountInput } from "../schemas";
 import type { z } from "zod";
-import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABEL, BANK_SUGGESTIONS, SUPPORTED_CURRENCIES } from "../domain/catalog";
+import {
+  ACCOUNT_TYPES,
+  ACCOUNT_TYPE_LABEL,
+  BANK_SUGGESTIONS,
+  SUPPORTED_CURRENCIES,
+  type AccountTypeValue,
+} from "../domain/catalog";
 import { createAccountAction } from "../actions";
 
 const NEW = "__new__";
@@ -25,11 +31,16 @@ export function NewAccountButton({
   today,
   variant = "primary",
   label = "Nova conta",
+  defaultType = "CHECKING",
+  defaultInstitution,
 }: {
   institutions: { id: string; name: string }[];
   today: string;
   variant?: "primary" | "outline";
   label?: string;
+  defaultType?: AccountTypeValue;
+  /** Nome da instituição sugerida (ex.: Caixa para o FGTS). */
+  defaultInstitution?: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -38,14 +49,44 @@ export function NewAccountButton({
         <Plus />
         {label}
       </Button>
-      <Sheet open={open} onOpenChange={setOpen} title="Nova conta" description="O saldo atual passa a ser calculado a partir do saldo inicial e das movimentações.">
-        {open ? <AccountForm institutions={institutions} today={today} onDone={() => setOpen(false)} /> : null}
+      <Sheet
+        open={open}
+        onOpenChange={setOpen}
+        title="Nova conta"
+        description="O saldo atual passa a ser calculado a partir do saldo inicial e das movimentações."
+      >
+        {open ? (
+          <AccountForm
+            institutions={institutions}
+            today={today}
+            defaultType={defaultType}
+            defaultInstitution={defaultInstitution}
+            onDone={() => setOpen(false)}
+          />
+        ) : null}
       </Sheet>
     </>
   );
 }
 
-function AccountForm({ institutions, today, onDone }: { institutions: { id: string; name: string }[]; today: string; onDone: () => void }) {
+function AccountForm({
+  institutions,
+  today,
+  defaultType = "CHECKING",
+  defaultInstitution,
+  onDone,
+}: {
+  institutions: { id: string; name: string }[];
+  today: string;
+  defaultType?: AccountTypeValue;
+  defaultInstitution?: string;
+  onDone: () => void;
+}) {
+  const suggested = defaultInstitution
+    ? institutions.find(
+        (i) => i.name.toLowerCase() === defaultInstitution.toLowerCase(),
+      )
+    : undefined;
   const router = useRouter();
   const [pending, start] = useTransition();
   const [serverError, setServerError] = useState<string | null>(null);
@@ -59,10 +100,12 @@ function AccountForm({ institutions, today, onDone }: { institutions: { id: stri
   } = useForm<AccountInput, unknown, z.output<typeof accountInputSchema>>({
     resolver: zodResolver(accountInputSchema),
     defaultValues: {
-      institutionId: institutions[0]?.id ?? NEW,
-      newInstitutionName: "",
+      institutionId:
+        suggested?.id ??
+        (defaultInstitution ? NEW : (institutions[0]?.id ?? NEW)),
+      newInstitutionName: suggested ? "" : (defaultInstitution ?? ""),
       name: "",
-      type: "CHECKING",
+      type: defaultType,
       currency: "BRL",
       openingBalance: "0,00",
       openingDate: today,
@@ -76,10 +119,15 @@ function AccountForm({ institutions, today, onDone }: { institutions: { id: stri
     const values = getValues();
     setServerError(null);
     if (isNew && !values.newInstitutionName?.trim()) {
-      setError("newInstitutionName", { message: "Digite o nome da instituição" });
+      setError("newInstitutionName", {
+        message: "Digite o nome da instituição",
+      });
       return;
     }
-    const payload = { ...values, institutionId: isNew ? "" : values.institutionId };
+    const payload = {
+      ...values,
+      institutionId: isNew ? "" : values.institutionId,
+    };
     start(async () => {
       const r = await createAccountAction(payload);
       if (r.ok) {
@@ -88,17 +136,24 @@ function AccountForm({ institutions, today, onDone }: { institutions: { id: stri
         router.refresh();
       } else {
         setServerError(r.error);
-        for (const [k, v] of Object.entries(r.fieldErrors ?? {})) setError(k as keyof AccountInput, { message: v[0] });
+        for (const [k, v] of Object.entries(r.fieldErrors ?? {}))
+          setError(k as keyof AccountInput, { message: v[0] });
       }
     });
   });
 
   return (
     <form onSubmit={onSubmit} className="grid gap-5" noValidate>
-      {serverError ? <FormMessage tone="error">{serverError}</FormMessage> : null}
+      {serverError ? (
+        <FormMessage tone="error">{serverError}</FormMessage>
+      ) : null}
 
       {institutions.length > 0 ? (
-        <Field label="Banco" htmlFor="institutionId" error={errors.institutionId?.message}>
+        <Field
+          label="Banco"
+          htmlFor="institutionId"
+          error={errors.institutionId?.message}
+        >
           <Select id="institutionId" {...register("institutionId")}>
             {institutions.map((i) => (
               <option key={i.id} value={i.id}>
@@ -112,12 +167,25 @@ function AccountForm({ institutions, today, onDone }: { institutions: { id: stri
 
       {isNew ? (
         <Field
-          label={institutions.length ? "Nome do novo banco" : "Banco ou instituição"}
+          label={
+            institutions.length ? "Nome do novo banco" : "Banco ou instituição"
+          }
           htmlFor="newInstitutionName"
-          error={errors.newInstitutionName?.message ?? (institutions.length === 0 ? errors.institutionId?.message : undefined)}
+          error={
+            errors.newInstitutionName?.message ??
+            (institutions.length === 0
+              ? errors.institutionId?.message
+              : undefined)
+          }
           hint="Escolha uma sugestão ou digite qualquer nome. Corretoras são cadastradas em Investimentos."
         >
-          <Input id="newInstitutionName" list="inst-suggestions" autoComplete="off" placeholder="Ex.: Nubank" {...register("newInstitutionName")} />
+          <Input
+            id="newInstitutionName"
+            list="inst-suggestions"
+            autoComplete="off"
+            placeholder="Ex.: Nubank"
+            {...register("newInstitutionName")}
+          />
           <datalist id="inst-suggestions">
             {BANK_SUGGESTIONS.map((s) => (
               <option key={s.name} value={s.name} />
@@ -126,8 +194,18 @@ function AccountForm({ institutions, today, onDone }: { institutions: { id: stri
         </Field>
       ) : null}
 
-      <Field label="Nome da conta" htmlFor="name" error={errors.name?.message} hint="Como você quer vê-la na lista. Ex.: Conta salário">
-        <Input id="name" autoComplete="off" {...register("name")} aria-invalid={!!errors.name} />
+      <Field
+        label="Nome da conta"
+        htmlFor="name"
+        error={errors.name?.message}
+        hint="Como você quer vê-la na lista. Ex.: Conta salário"
+      >
+        <Input
+          id="name"
+          autoComplete="off"
+          {...register("name")}
+          aria-invalid={!!errors.name}
+        />
       </Field>
 
       <div className="grid gap-5 sm:grid-cols-2">
@@ -152,24 +230,57 @@ function AccountForm({ institutions, today, onDone }: { institutions: { id: stri
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Saldo inicial" htmlFor="openingBalance" error={errors.openingBalance?.message} hint="Pode ser negativo (cheque especial).">
-          <Input id="openingBalance" inputMode="decimal" autoComplete="off" {...register("openingBalance")} aria-invalid={!!errors.openingBalance} />
+        <Field
+          label="Saldo inicial"
+          htmlFor="openingBalance"
+          error={errors.openingBalance?.message}
+          hint="Pode ser negativo (cheque especial)."
+        >
+          <Input
+            id="openingBalance"
+            inputMode="decimal"
+            autoComplete="off"
+            {...register("openingBalance")}
+            aria-invalid={!!errors.openingBalance}
+          />
         </Field>
-        <Field label="Data de referência" htmlFor="openingDate" error={errors.openingDate?.message} hint="Dia em que esse era o saldo.">
+        <Field
+          label="Data de referência"
+          htmlFor="openingDate"
+          error={errors.openingDate?.message}
+          hint="Dia em que esse era o saldo."
+        >
           <Input id="openingDate" type="date" {...register("openingDate")} />
         </Field>
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Agência (opcional)" htmlFor="agency" error={errors.agency?.message}>
+        <Field
+          label="Agência (opcional)"
+          htmlFor="agency"
+          error={errors.agency?.message}
+        >
           <Input id="agency" autoComplete="off" {...register("agency")} />
         </Field>
-        <Field label="Identificação da conta (opcional)" htmlFor="accountNumber" error={errors.accountNumber?.message} hint="Ex.: final 1234. Não use senhas.">
-          <Input id="accountNumber" autoComplete="off" {...register("accountNumber")} />
+        <Field
+          label="Identificação da conta (opcional)"
+          htmlFor="accountNumber"
+          error={errors.accountNumber?.message}
+          hint="Ex.: final 1234. Não use senhas."
+        >
+          <Input
+            id="accountNumber"
+            autoComplete="off"
+            {...register("accountNumber")}
+          />
         </Field>
       </div>
 
-      <Field label="Observações (opcional)" htmlFor="notes" error={errors.notes?.message}>
+      <Field
+        label="Observações (opcional)"
+        htmlFor="notes"
+        error={errors.notes?.message}
+      >
         <Textarea id="notes" {...register("notes")} />
       </Field>
 

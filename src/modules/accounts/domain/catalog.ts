@@ -40,13 +40,12 @@ export const ACCOUNT_TYPE_LABEL: Record<AccountTypeValue, string> = {
   FGTS: "FGTS",
 };
 
-/** Abas da página de contas. */
-export const ACCOUNT_TABS = [
-  { id: "todas", label: "Todas", types: null },
-  { id: "contas", label: "Contas", types: ["CHECKING", "SAVINGS", "PAYMENT", "INVESTMENT_CASH", "CASH", "OTHER"] },
-  { id: "salario", label: "Salário", types: ["SALARY"] },
-  { id: "fgts", label: "FGTS", types: ["FGTS"] },
-] as const satisfies readonly { id: string; label: string; types: readonly AccountTypeValue[] | null }[];
+/**
+ * Contas só de acompanhamento: conta salário e FGTS têm páginas próprias e não entram no total
+ * de contas nem no patrimônio (servem para conferir quanto há lá).
+ */
+export const TRACKING_ONLY_TYPES = ["SALARY", "FGTS"] as const;
+export const isTrackingOnly = (type: string) => (TRACKING_ONLY_TYPES as readonly string[]).includes(type);
 
 export const SUPPORTED_CURRENCIES = ["BRL", "USD", "EUR", "GBP", "CHF", "CAD", "JPY"] as const;
 

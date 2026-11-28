@@ -19,6 +19,7 @@ import {
   recentTransactions,
 } from "@/modules/transactions/service";
 import { getFxNow, getPortfolio } from "@/modules/investments/service";
+import { isTrackingOnly } from "@/modules/accounts/domain/catalog";
 import { cardAlerts, listCards } from "@/modules/cards/service";
 import { debtAlerts, debtsLiability } from "@/modules/debts/service";
 import { AlertTriangle, CalendarClock } from "lucide-react";
@@ -90,7 +91,8 @@ export default async function DashboardPage({
   const invoicesToPay = cards.reduce((a, c) => a.plus(c.toPay), new Decimal(0));
   const hasInvestments =
     portfolioBR.rows.length > 0 || portfolioINTL.rows.length > 0;
-  const totals = totalsByCurrency(accounts);
+  // Conta salário e FGTS são só para acompanhamento: ficam fora dos totais.
+  const totals = totalsByCurrency(accounts.filter((a) => !isTrackingOnly(a.type)));
   const hasAccounts =
     accounts.length > 0 ||
     hasInvestments ||

@@ -217,7 +217,7 @@ export async function incomeExpenseSummary(db: Db, userId: string, opts: { month
   const flows = (from: string, toDate: string) => Prisma.sql`
     SELECT t."date" AS date, CASE WHEN t."kind" = 'INVESTMENT_INCOME' THEN 'INCOME' ELSE t."kind"::text END AS kind, t."amount" AS amount, t."categoryId" AS "categoryId", 'tx' AS src
     FROM "Transaction" t JOIN "Account" a ON a."id" = t."accountId"
-    WHERE t."userId" = ${userId} AND t."deletedAt" IS NULL AND a."currency" = ${currency}
+    WHERE t."userId" = ${userId} AND t."deletedAt" IS NULL AND a."currency" = ${currency} AND a."type" <> 'FGTS'
       AND t."kind" IN ('INCOME', 'EXPENSE', 'INVESTMENT_INCOME')
       AND t."date" >= ${dateOnly(from)} AND t."date" <= ${dateOnly(toDate)}
     UNION ALL
