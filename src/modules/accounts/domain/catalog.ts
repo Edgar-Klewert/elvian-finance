@@ -26,7 +26,7 @@ export const BANK_SUGGESTIONS: { name: string; color: string }[] = [
   { name: "Inter Global", color: "#ff7a00" },
 ]
 
-export const ACCOUNT_TYPES = ["CHECKING", "SAVINGS", "PAYMENT", "INVESTMENT_CASH", "CASH", "OTHER"] as const;
+export const ACCOUNT_TYPES = ["CHECKING", "SALARY", "SAVINGS", "PAYMENT", "INVESTMENT_CASH", "FGTS", "CASH", "OTHER"] as const;
 export type AccountTypeValue = (typeof ACCOUNT_TYPES)[number];
 
 export const ACCOUNT_TYPE_LABEL: Record<AccountTypeValue, string> = {
@@ -36,7 +36,17 @@ export const ACCOUNT_TYPE_LABEL: Record<AccountTypeValue, string> = {
   INVESTMENT_CASH: "Saldo em corretora",
   CASH: "Dinheiro em espécie",
   OTHER: "Outra",
+  SALARY: "Conta salário",
+  FGTS: "FGTS",
 };
+
+/** Abas da página de contas. */
+export const ACCOUNT_TABS = [
+  { id: "todas", label: "Todas", types: null },
+  { id: "contas", label: "Contas", types: ["CHECKING", "SAVINGS", "PAYMENT", "INVESTMENT_CASH", "CASH", "OTHER"] },
+  { id: "salario", label: "Salário", types: ["SALARY"] },
+  { id: "fgts", label: "FGTS", types: ["FGTS"] },
+] as const satisfies readonly { id: string; label: string; types: readonly AccountTypeValue[] | null }[];
 
 export const SUPPORTED_CURRENCIES = ["BRL", "USD", "EUR", "GBP", "CHF", "CAD", "JPY"] as const;
 

@@ -160,6 +160,8 @@ enum AccountType {
   INVESTMENT_CASH // saldo em conta da corretora
   CASH            // dinheiro em espécie
   OTHER
+  SALARY          // conta salário
+  FGTS            // saldo do FGTS (só pode ser sacado nos casos previstos em lei)
 }
 
 enum CategoryKind {

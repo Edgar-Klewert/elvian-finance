@@ -25,7 +25,7 @@ export const accountHistorySchema = z.object({
   account: z.object({
     institution: z.string().min(1),
     name: z.string().min(1).max(80),
-    type: z.enum(["CHECKING", "SAVINGS", "PAYMENT", "INVESTMENT_CASH", "CASH", "OTHER"]),
+    type: z.enum(["CHECKING", "SALARY", "SAVINGS", "PAYMENT", "INVESTMENT_CASH", "FGTS", "CASH", "OTHER"]),
     currency: z.string().length(3).default("BRL"),
     openingBalance: signed,
     openingDate: isoDate,

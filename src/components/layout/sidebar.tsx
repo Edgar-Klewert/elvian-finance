@@ -69,7 +69,7 @@ function Brand() {
   );
 }
 
-export function Sidebar() {
+export function Sidebar({ collapsed = false }: { collapsed?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
@@ -82,7 +82,7 @@ export function Sidebar() {
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-6 overflow-y-auto bg-sidebar py-5 pr-3 pl-3 lg:flex">
+      <aside className={cn("sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-6 overflow-y-auto bg-sidebar py-5 pr-3 pl-3", collapsed ? "lg:hidden" : "lg:flex")} aria-hidden={collapsed || undefined}>
         <Brand />
         <nav aria-label="Principal">
           <NavLinks pathname={pathname} />
