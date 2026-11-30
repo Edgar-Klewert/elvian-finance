@@ -70,6 +70,8 @@ model User {
   invoicePayments InvoicePayment[]
   debts           Debt[]
   debtEntries     DebtEntry[]
+
+  netWorthSnapshots NetWorthSnapshot[]
 }
 
 model Session {
@@ -652,4 +654,20 @@ model DebtEntry {
   createdAt         DateTime      @default(now())
 
   @@index([debtId, date])
+}
+
+/// Foto do patrimônio em reais, uma por dia (a última do dia vale). Base do histórico com investimentos a mercado.
+model NetWorthSnapshot {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date        DateTime @db.Date
+  assets      Decimal  @db.Decimal(19, 4)
+  liabilities Decimal  @db.Decimal(19, 4)
+  /// Composição: { chave: valor em reais }, para o detalhe do histórico.
+  breakdown   Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, date])
 }

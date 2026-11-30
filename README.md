@@ -12,7 +12,7 @@ Arquitetura completa: [`docs/architecture.md`](docs/architecture.md) · Seguran�
 | 2. Contas e movimentações | Instituições, contas, lançamentos, transferências, ajustes, categorias, filtros, importação/exportação CSV | ✅ concluída |
 | 3. Investimentos | Corretoras, ativos BR/exterior, operações, preço médio, posições por custódia, proventos, notas, cotações (brapi/Twelve Data/manual), câmbio PTAX | ✅ concluída |
 | 4. Cartões e dívidas | Cartões, compras parceladas, ciclo e status de faturas, pagamentos sem duplicar despesa, limite; dívidas com juros × amortização, ajustes, evolução; alertas | ✅ concluída |
-| 5. Dashboard | Patrimônio, gráficos, benchmarks, alertas | próxima |
+| 5. Dashboard | Patrimônio (composição e histórico mensal), relatórios por período e categoria, exportação CSV e backup JSON ✅ · benchmarks, alertas de preço e metas de alocação | em andamento |
 | 6. Produção | Backups criptografados, E2E, hospedagem | — |
 
 ## Requisitos

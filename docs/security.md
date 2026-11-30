@@ -27,6 +27,7 @@
 - Logs (pino) com redação automática de campos de valores e credenciais.
 - Auditoria de eventos de acesso, sem valores e com IP em HMAC.
 - `robots.txt` e meta `noindex`.
+- Exportações (CSV e backup JSON) exigem sessão, têm limite de frequência e não ficam em cache; o backup não leva senha, segredo do 2FA, códigos de recuperação nem sessões, e cada download fica na auditoria. O arquivo baixado tem seus dados financeiros: guarde fora de pastas sincronizadas públicas.
 
 ## Ainda por fazer (Etapa 6)
 - Criptografia dos arquivos de backup e teste automático de restauração.

@@ -205,16 +205,12 @@ export async function listTransactions(db: Db, userId: string, f: TransactionFil
  * transferências e ajustes ficam de fora para não distorcer o resultado.
  * Contas em moeda diferente da base não são somadas sem câmbio.
  */
-export async function incomeExpenseSummary(db: Db, userId: string, opts: { month: string; months?: number; currency?: string }) {
-  const currency = opts.currency ?? "BRL";
-  const months = opts.months ?? 6;
-  const firstMonth = addMonths(opts.month, -(months - 1));
-  const { from, to } = monthRange(opts.month);
-  const { from: seriesFrom } = monthRange(firstMonth);
-
-  // Fluxos: lançamentos de conta + compras no cartão (despesa na data da compra) + juros de dívidas.
-  // Pagamento de fatura e amortização de dívida NÃO entram (evita contar a mesma despesa duas vezes).
-  const flows = (from: string, toDate: string) => Prisma.sql`
+/**
+ * Fluxos de receitas e despesas: lançamentos de conta + compras no cartão (despesa na data da compra) + juros de dívidas.
+ * Pagamento de fatura e amortização de dívida NÃO entram (evita contar a mesma despesa duas vezes). FGTS fica de fora.
+ */
+function cashFlowsSql(userId: string, currency: string, from: string, toDate: string) {
+  return Prisma.sql`
     SELECT t."date" AS date, CASE WHEN t."kind" = 'INVESTMENT_INCOME' THEN 'INCOME' ELSE t."kind"::text END AS kind, t."amount" AS amount, t."categoryId" AS "categoryId", 'tx' AS src
     FROM "Transaction" t JOIN "Account" a ON a."id" = t."accountId"
     WHERE t."userId" = ${userId} AND t."deletedAt" IS NULL AND a."currency" = ${currency} AND a."type" <> 'FGTS'
@@ -230,6 +226,44 @@ export async function incomeExpenseSummary(db: Db, userId: string, opts: { month
     FROM "DebtEntry" e
     WHERE e."userId" = ${userId} AND e."kind" = 'PAYMENT' AND e."interest" > 0 AND ${currency} = 'BRL'
       AND e."date" >= ${dateOnly(from)} AND e."date" <= ${dateOnly(toDate)}`;
+}
+
+/** Receitas ou despesas por categoria principal e mês, num intervalo de meses (relatórios). */
+export async function categoryByMonth(db: Db, userId: string, opts: { firstMonth: string; months: number; kind: "INCOME" | "EXPENSE"; currency?: string }) {
+  const lastMonth = addMonths(opts.firstMonth, opts.months - 1);
+  const rows = await db.$queryRaw<{ month: string; categoryId: string | null; name: string | null; color: string | null; total: Prisma.Decimal }[]>`
+    SELECT to_char(f.date, 'YYYY-MM') AS month,
+           COALESCE(p."id", c."id") AS "categoryId",
+           COALESCE(p."name", c."name", CASE WHEN f.src = 'debt' THEN 'Juros e encargos de dívidas' END) AS name,
+           COALESCE(p."color", c."color") AS color,
+           SUM(f.amount) AS total
+    FROM (${cashFlowsSql(userId, opts.currency ?? "BRL", monthRange(opts.firstMonth).from, monthRange(lastMonth).to)}) f
+      LEFT JOIN "Category" c ON c."id" = f."categoryId"
+      LEFT JOIN "Category" p ON p."id" = c."parentId"
+    WHERE f.kind = ${opts.kind}
+    GROUP BY 1, 2, 3, 4
+  `;
+  const months = Array.from({ length: opts.months }, (_, i) => addMonths(opts.firstMonth, i));
+  const cats = new Map<string, { categoryId: string | null; name: string; color: string | null; byMonth: Record<string, Decimal>; total: Decimal }>();
+  for (const r of rows) {
+    const key = r.categoryId ?? `__${r.name ?? "none"}`;
+    const cat = cats.get(key) ?? { categoryId: r.categoryId, name: r.name ?? "Sem categoria", color: r.color, byMonth: {}, total: new Decimal(0) };
+    const v = D(r.total).abs();
+    cat.byMonth[r.month] = (cat.byMonth[r.month] ?? new Decimal(0)).plus(v);
+    cat.total = cat.total.plus(v);
+    cats.set(key, cat);
+  }
+  return { months, categories: [...cats.values()].sort((a, b) => b.total.comparedTo(a.total)) };
+}
+
+export async function incomeExpenseSummary(db: Db, userId: string, opts: { month: string; months?: number; currency?: string }) {
+  const currency = opts.currency ?? "BRL";
+  const months = opts.months ?? 6;
+  const firstMonth = addMonths(opts.month, -(months - 1));
+  const { from, to } = monthRange(opts.month);
+  const { from: seriesFrom } = monthRange(firstMonth);
+
+  const flows = (from: string, toDate: string) => cashFlowsSql(userId, currency, from, toDate);
 
   const rows = await db.$queryRaw<{ month: string; kind: string; total: Prisma.Decimal }[]>`
     SELECT to_char(f.date, 'YYYY-MM') AS month, f.kind, SUM(f.amount) AS total
