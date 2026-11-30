@@ -27,6 +27,8 @@ async function main() {
   console.log(`Lançamentos novos: ${r.created} · já importados antes: ${r.alreadyImported} · iguais a lançamentos manuais (pulados): ${r.manualDuplicates}`);
   console.log(`Pagamentos de fatura ligados ao cartão: ${r.cardPaymentsLinked}`);
   if (r.cardPaymentsUnlinked.length) console.log(`  Sem fatura correspondente: ${r.cardPaymentsUnlinked.map((p) => `${formatDate(p.date)} ${formatMoney(p.amount)}`).join(", ")}`);
+  for (const d of r.debtPayments) console.log(`Pagamento de dívida: ${formatDate(d.date)} ${formatMoney(d.amount)} → ${d.debt}${d.created ? " (dívida criada agora)" : ""} · saldo devedor depois: ${formatMoney(d.balanceAfter)}`);
+  for (const d of r.debtPaymentsUnmatched) console.log(`  Sem dívida para "${d.match}" (${d.reason}): ${formatDate(d.date)} ${formatMoney(d.amount)} entrou como despesa.`);
   if (r.uncategorizedPaths.length) console.log(`Categorias não encontradas (ficaram sem categoria): ${r.uncategorizedPaths.join(", ")}`);
   console.log(`\nSaldo final calculado: ${formatMoney(r.finalBalance, r.currency)}${r.expectedFinalBalance ? ` · extrato: ${formatMoney(r.expectedFinalBalance, r.currency)} · ${r.ok ? "ok" : "DIFERENTE"}` : ""}`);
   console.log(r.applied ? "\nPronto: dados gravados." : "\nSimulação: nada foi gravado. Para gravar, rode de novo com --aplicar.");

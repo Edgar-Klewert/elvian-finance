@@ -15,3 +15,9 @@ Como usar:
 3. Rode de novo com `--aplicar` para gravar.
 
 Nunca coloque arquivos com dados reais fora de `private/`. A verificação `pnpm check:seguranca` bloqueia commits com segredos ou dados pessoais conhecidos.
+
+### Pagamento de dívida no extrato
+
+Use `"kind": "DEBT_PAYMENT"` com o bloco `"debt"`: `match` é parte do nome do credor ou da dívida já cadastrada;
+`interest` (opcional) é a parte de juros. Se a dívida ainda não existir, `create` a cadastra na hora. Sem dívida
+correspondente, o lançamento entra como despesa comum e a simulação avisa.

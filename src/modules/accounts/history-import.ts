@@ -5,6 +5,8 @@
  * - Lançamentos manuais já existentes na conta com a mesma data e o mesmo valor são tratados como duplicados.
  * - Pagamentos de fatura ("link.card") são ligados ao pagamento da fatura do cartão com a mesma data e valor,
  *   para não contar duas vezes e para a fatura mostrar de qual conta saiu o dinheiro.
+ * - Pagamentos de dívida ("debt") viram DEBT_PAYMENT ligado à dívida (procurada pelo credor ou nome; criada se vier
+ *   "debt.create"). Sem dívida correspondente, o lançamento entra como despesa comum e aparece no relatório.
  * - Ajusta o saldo inicial da conta para o do primeiro extrato.
  * - Tudo numa transação. Sem `apply`, é desfeita no final (simulação).
  */
@@ -15,9 +17,33 @@ import { D, Decimal } from "@/lib/money";
 import { Prisma } from "@/generated/prisma/client";
 import { isSignConsistent, TRANSACTION_KINDS } from "@/modules/transactions/domain/rules";
 import { BANK_SUGGESTIONS } from "./domain/catalog";
+import { DEBT_TYPES, debtBalance } from "@/modules/debts/domain/debt";
 
 const signed = z.string().regex(/^-?\d+(\.\d{1,2})?$/);
 const isoDate = z.string().refine(isIsoDate, "Data inválida (AAAA-MM-DD)");
+const money = z.string().regex(/^\d+(\.\d{1,2})?$/);
+
+const debtLinkSchema = z.object({
+  /** Parte do nome do credor ou da dívida (ex.: "Santander", "Leandro"). */
+  match: z.string().min(1).max(80),
+  /** Juros/encargos dentro do pagamento (despesa). O resto amortiza. Padrão: 0. */
+  interest: money.optional(),
+  /** Cria a dívida se ainda não existir. */
+  create: z
+    .object({
+      name: z.string().min(1).max(80),
+      creditor: z.string().min(1).max(80),
+      type: z.enum(DEBT_TYPES),
+      originalAmount: money,
+      startBalance: money,
+      startDate: isoDate,
+      totalInstallments: z.number().int().min(1).max(600).optional(),
+      paidInstallments: z.number().int().min(0).max(600).optional(),
+      installmentAmount: money.optional(),
+      notes: z.string().max(500).optional(),
+    })
+    .optional(),
+});
 
 export const accountHistorySchema = z.object({
   version: z.literal(1),
@@ -35,13 +61,14 @@ export const accountHistorySchema = z.object({
     .array(
       z.object({
         date: isoDate,
-        kind: z.enum(TRANSACTION_KINDS).refine((k) => k !== "TRANSFER_IN" && k !== "TRANSFER_OUT" && k !== "DEBT_PAYMENT", "Tipo não suportado na importação"),
+        kind: z.enum(TRANSACTION_KINDS).refine((k) => k !== "TRANSFER_IN" && k !== "TRANSFER_OUT", "Tipo não suportado na importação"),
         amount: signed,
         description: z.string().min(1).max(200),
         category: z.string().nullable().optional(),
         notes: z.string().max(500).optional(),
         link: z.object({ card: z.string().min(1), last4: z.string().regex(/^\d{4}$/).optional() }).optional(),
-      }),
+        debt: debtLinkSchema.optional(),
+      }).refine((t) => (t.kind === "DEBT_PAYMENT") === !!t.debt, "Pagamento de dívida precisa de \"debt\" (e \"debt\" só vale para DEBT_PAYMENT)"),
     )
     .max(20000),
   expectedFinalBalance: signed.optional(),
@@ -56,6 +83,8 @@ export type AccountImportReport = {
   manualDuplicates: number;
   cardPaymentsLinked: number;
   cardPaymentsUnlinked: { date: string; amount: string }[];
+  debtPayments: { date: string; amount: string; debt: string; created: boolean; balanceAfter: string }[];
+  debtPaymentsUnmatched: { date: string; amount: string; match: string; reason: string }[];
   uncategorizedPaths: string[];
   finalBalance: string;
   currency: string;
@@ -158,6 +187,23 @@ async function run(tx: Prisma.TransactionClient, userId: string, file: AccountHi
     return cardCache.get(match)!;
   };
 
+  type DebtRow = { id: string; name: string; creditor: string; startBalance: Decimal; startDate: string; principals: Decimal[] };
+  let debtList: DebtRow[] | null = null;
+  const loadDebts = async () => {
+    debtList ??= (await tx.debt.findMany({ where: { userId, archivedAt: null }, include: { entries: true }, orderBy: { createdAt: "asc" } })).map((d) => ({
+      id: d.id,
+      name: d.name,
+      creditor: d.creditor,
+      startBalance: D(d.startBalance),
+      startDate: toIsoDate(d.startDate),
+      principals: d.entries.map((e) => D(e.principal)),
+    }));
+    return debtList;
+  };
+  const balanceOf = (d: DebtRow) => debtBalance(d.startBalance.toString(), d.principals.map((p) => p.toString()));
+  const debtPayments: AccountImportReport["debtPayments"] = [];
+  const debtUnmatched: AccountImportReport["debtPaymentsUnmatched"] = [];
+
   const seq = new Map<string, number>();
   let created_ = 0;
   let alreadyImported = 0;
@@ -180,21 +226,86 @@ async function run(tx: Prisma.TransactionClient, userId: string, file: AccountHi
       manualDuplicates++;
       continue;
     }
+    // Pagamento de dívida: acha (ou cria) a dívida antes de gravar o lançamento.
+    let debtTarget: { row: DebtRow; created: boolean; principal: Decimal; interest: Decimal } | null = null;
+    let kind = t.kind;
+    if (t.kind === "DEBT_PAYMENT" && t.debt) {
+      const paid = amount.abs();
+      const interest = D(t.debt.interest ?? "0");
+      const principal = paid.minus(interest);
+      const key = norm(t.debt.match);
+      const list = await loadDebts();
+      const candidates = list.filter((d) => (norm(d.creditor).includes(key) || norm(d.name).includes(key)) && d.startDate <= t.date);
+      let target = candidates.find((d) => balanceOf(d).plus("0.01").gte(principal) && balanceOf(d).gt(0));
+      let createdDebt = false;
+      let reason = candidates.length ? "valor maior que o saldo devedor" : "dívida não encontrada";
+      if (!target && !candidates.length && t.debt.create) {
+        const c = t.debt.create;
+        const row = await tx.debt.create({
+          data: {
+            userId,
+            name: c.name,
+            creditor: c.creditor,
+            type: c.type,
+            originalAmount: dec(D(c.originalAmount)),
+            startBalance: dec(D(c.startBalance)),
+            startDate: dateOnly(c.startDate),
+            totalInstallments: c.totalInstallments ?? null,
+            paidInstallmentsStart: c.paidInstallments ?? 0,
+            installmentAmount: c.installmentAmount ? dec(D(c.installmentAmount)) : null,
+            notes: c.notes ?? null,
+          },
+        });
+        target = { id: row.id, name: row.name, creditor: row.creditor, startBalance: D(c.startBalance), startDate: c.startDate, principals: [] };
+        list.push(target);
+        createdDebt = true;
+        if (balanceOf(target).plus("0.01").lt(principal)) {
+          target = undefined;
+          reason = "valor maior que o saldo devedor informado em debt.create";
+        }
+      }
+      if (interest.gt(paid)) throw new Error(`Juros maiores que o pagamento: ${t.date} ${t.description}`);
+      if (target) debtTarget = { row: target, created: createdDebt, principal, interest };
+      else {
+        kind = "EXPENSE";
+        debtUnmatched.push({ date: t.date, amount: paid.toFixed(2), match: t.debt.match, reason });
+      }
+    }
+
     const row = await tx.transaction.create({
       data: {
         userId,
         accountId: account.id,
-        kind: t.kind,
+        kind,
         amount: dec(amount),
         date: dateOnly(t.date),
         description: t.description,
-        categoryId: resolveCategory(t.category, t.kind),
+        categoryId: kind === "DEBT_PAYMENT" ? null : resolveCategory(t.category, kind),
         notes: t.notes ?? null,
         source: "IMPORT",
         externalId,
       },
     });
     created_++;
+
+    if (debtTarget) {
+      const { row: d, principal, interest } = debtTarget;
+      await tx.debtEntry.create({
+        data: {
+          userId,
+          debtId: d.id,
+          kind: "PAYMENT",
+          date: dateOnly(t.date),
+          principal: dec(principal),
+          interest: dec(interest),
+          accountId: account.id,
+          cashTransactionId: row.id,
+          notes: t.notes ?? "Importado do extrato da conta.",
+        },
+      });
+      d.principals.push(principal);
+      debtPayments.push({ date: t.date, amount: amount.abs().toFixed(2), debt: `${d.name} (${d.creditor})`, created: debtTarget.created, balanceAfter: balanceOf(d).toFixed(2) });
+    }
 
     if (t.link) {
       const card = await cardFor(t.link.card, t.link.last4);
@@ -225,6 +336,8 @@ async function run(tx: Prisma.TransactionClient, userId: string, file: AccountHi
     manualDuplicates,
     cardPaymentsLinked: linked,
     cardPaymentsUnlinked: unlinked,
+    debtPayments,
+    debtPaymentsUnmatched: debtUnmatched,
     uncategorizedPaths: [...missing],
     finalBalance: final.toFixed(2),
     currency: account.currency,

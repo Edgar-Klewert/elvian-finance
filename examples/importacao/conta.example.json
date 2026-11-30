@@ -30,7 +30,27 @@
    "kind": "INVESTMENT_OUT",
    "amount": "-500.00",
    "description": "Aplicação CDB [DEMO]"
+  },
+  {
+   "date": "2026-01-15",
+   "kind": "DEBT_PAYMENT",
+   "amount": "-200.00",
+   "description": "Parcela do empréstimo [DEMO]",
+   "debt": {
+    "match": "Banco Fictício",
+    "interest": "20.00",
+    "create": {
+     "name": "Empréstimo [DEMO]",
+     "creditor": "Banco Fictício [DEMO]",
+     "type": "LOAN",
+     "originalAmount": "1000.00",
+     "startBalance": "1000.00",
+     "startDate": "2026-01-01",
+     "totalInstallments": 5,
+     "installmentAmount": "200.00"
+    }
+   }
   }
  ],
- "expectedFinalBalance": "2954.10"
+ "expectedFinalBalance": "2754.10"
 }

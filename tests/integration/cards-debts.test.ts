@@ -5,6 +5,7 @@ import * as categories from "@/modules/categories/service";
 import * as cards from "@/modules/cards/service";
 import * as debts from "@/modules/debts/service";
 import * as tx from "@/modules/transactions/service";
+import { importAccountHistory } from "@/modules/accounts/history-import";
 
 let userId = "";
 let otherId = "";
@@ -139,5 +140,32 @@ describe("dívidas", () => {
     const theirs = await newDebt(otherId);
     await expect(debts.addDebtPayment(db, userId, { debtId: theirs.id, date: "2026-11-10", amount: "1", countsInstallment: true })).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(debts.getDebtDetail(db, userId, theirs.id)).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("importação do extrato liga pagamentos de dívida (cria a dívida se pedido; sem dívida vira despesa)", async () => {
+    await debts.createDebt(db, userId, { name: "Empréstimo [DEMO]", creditor: "Fulano [DEMO]", type: "PERSONAL", originalAmount: "300", balanceDate: "2026-11-01" });
+    const file = {
+      version: 1,
+      keyPrefix: "demo-conta",
+      account: { institution: "Banco Demo", name: "Conta [DEMO]", type: "CHECKING", openingBalance: "1000.00", openingDate: "2026-11-01" },
+      transactions: [
+        { date: "2026-11-30", kind: "DEBT_PAYMENT", amount: "-100.00", description: "Pix – Fulano", debt: { match: "fulano" } },
+        { date: "2026-11-30", kind: "DEBT_PAYMENT", amount: "-55.50", description: "Pagamento de título", debt: { match: "Banco X", create: { name: "Crédito [DEMO]", creditor: "Banco X [DEMO]", type: "LOAN", originalAmount: "55.50", startBalance: "55.50", startDate: "2026-11-30" } } },
+        { date: "2026-11-30", kind: "DEBT_PAYMENT", amount: "-20.00", description: "Pix – Ciclano", debt: { match: "ciclano" } },
+      ],
+      expectedFinalBalance: "824.50",
+    };
+    const dry = await importAccountHistory(db, userId, file, { apply: false });
+    expect(dry.ok).toBe(true);
+    expect(await db.debt.count({ where: { userId } })).toBe(1);
+    const r = await importAccountHistory(db, userId, file, { apply: true });
+    expect(r.debtPayments.map((d) => [d.balanceAfter, d.created])).toEqual([["200.00", false], ["0.00", true]]);
+    expect(r.debtPaymentsUnmatched).toEqual([{ date: "2026-11-30", amount: "20.00", match: "ciclano", reason: "dívida não encontrada" }]);
+    const kinds = (await db.transaction.findMany({ where: { userId }, orderBy: { amount: "asc" } })).map((t) => t.kind);
+    expect(kinds).toEqual(["DEBT_PAYMENT", "DEBT_PAYMENT", "EXPENSE"]);
+    // Rodar de novo não duplica nada
+    const again = await importAccountHistory(db, userId, file, { apply: true });
+    expect([again.created, again.alreadyImported]).toEqual([0, 3]);
+    expect(await db.debtEntry.count({ where: { userId } })).toBe(2);
   });
 });
