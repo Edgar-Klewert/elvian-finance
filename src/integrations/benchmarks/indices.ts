@@ -22,9 +22,9 @@ export const ibovProvider: BenchmarkProvider = {
   kind: "PRICE",
   currency: "BRL",
   notes: "brapi.dev (^BVSP). No plano gratuito, só os últimos 3 meses de histórico.",
-  configured: () => !!process.env.BRAPI_TOKEN,
-  async fetch(from): Promise<BenchmarkResult> {
-    const token = process.env.BRAPI_TOKEN;
+  configured: (creds) => !!creds.brapi,
+  async fetch(from, _to, creds): Promise<BenchmarkResult> {
+    const token = creds.brapi;
     if (!token) return { ok: false, reason: "NOT_CONFIGURED" };
     const days = (Date.now() - new Date(`${from}T00:00:00Z`).getTime()) / 86_400_000;
     // Pede o menor intervalo que cobre a data; o plano pode limitar (a resposta traz o que estiver disponível).
@@ -61,9 +61,9 @@ export const sp500Provider: BenchmarkProvider = {
   kind: "PRICE",
   currency: "USD",
   notes: "Twelve Data, ETF SPY como referência do S&P 500 (preço, sem dividendos), em dólar.",
-  configured: () => !!process.env.TWELVE_DATA_API_KEY,
-  async fetch(from, to): Promise<BenchmarkResult> {
-    const key = process.env.TWELVE_DATA_API_KEY;
+  configured: (creds) => !!creds.twelvedata,
+  async fetch(from, to, creds): Promise<BenchmarkResult> {
+    const key = creds.twelvedata;
     if (!key) return { ok: false, reason: "NOT_CONFIGURED" };
     const res = await getJson(
       `https://api.twelvedata.com/time_series?symbol=SPY&interval=1day&start_date=${from}&end_date=${to}&outputsize=5000&apikey=${encodeURIComponent(key)}`,

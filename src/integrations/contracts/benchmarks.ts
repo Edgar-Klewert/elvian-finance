@@ -1,4 +1,5 @@
 import type { Decimal } from "@/lib/money";
+import type { ProviderCredentials } from "./credentials";
 
 export const BENCHMARK_CODES = ["CDI", "IPCA", "IBOV", "SP500"] as const;
 export type BenchmarkCode = (typeof BENCHMARK_CODES)[number];
@@ -22,7 +23,7 @@ export interface BenchmarkProvider {
   kind: "DAILY_RATE" | "MONTHLY_RATE" | "PRICE";
   currency: "BRL" | "USD";
   notes: string;
-  configured(): boolean;
+  configured(creds: ProviderCredentials): boolean;
   /** Pontos entre as datas (inclusive). O provedor pode devolver menos, conforme o plano. */
-  fetch(from: string, to: string): Promise<BenchmarkResult>;
+  fetch(from: string, to: string, creds: ProviderCredentials): Promise<BenchmarkResult>;
 }

@@ -4,7 +4,7 @@ import type { AssetRef, QuoteProvider, QuoteResult } from "../contracts/quotes";
 import { getJson } from "../http";
 
 /**
- * brapi.dev — cotações da B3. Exige token (BRAPI_TOKEN). No plano gratuito os dados
+ * brapi.dev — cotações da B3. Exige token (do usuário ou BRAPI_TOKEN no .env). No plano gratuito os dados
  * têm atraso; o tipo pode ser ajustado em BRAPI_QUOTE_KIND conforme o seu plano.
  * Uma requisição por ativo, para respeitar planos que aceitam um ticker por chamada.
  */
@@ -32,10 +32,10 @@ export const brapiProvider: QuoteProvider = {
   id: "brapi",
   label: "brapi.dev (B3)",
   notes: "Ações, FIIs, ETFs e BDRs da B3. No plano gratuito as cotações são atrasadas e há limite mensal de requisições.",
-  configured: () => !!process.env.BRAPI_TOKEN,
+  configured: (creds) => !!creds.brapi,
   supports: (a: AssetRef) => a.market === "BR" && !!a.ticker && BR_TICKER.test(a.ticker) && ["STOCK_BR", "FII", "ETF_BR", "BDR", "OTHER_EXCHANGE_BR"].includes(a.category),
-  async getQuotes(assets) {
-    const token = process.env.BRAPI_TOKEN;
+  async getQuotes(assets, creds) {
+    const token = creds.brapi;
     const kind = (process.env.BRAPI_QUOTE_KIND as QuoteKindValue) || "DELAYED";
     const out: QuoteResult[] = [];
     for (const a of assets) {

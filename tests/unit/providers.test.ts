@@ -21,8 +21,7 @@ describe("brapi", () => {
     expect(parseBrapi("a1", { error: true, message: "not found" }, "DELAYED")).toMatchObject({ ok: false });
   });
   it("sem token, responde NOT_CONFIGURED", async () => {
-    delete process.env.BRAPI_TOKEN;
-    const [r] = await brapiProvider.getQuotes([{ id: "x", ticker: "PETR4", market: "BR", category: "STOCK_BR", currency: "BRL" }]);
+    const [r] = await brapiProvider.getQuotes([{ id: "x", ticker: "PETR4", market: "BR", category: "STOCK_BR", currency: "BRL" }], {});
     expect(r).toMatchObject({ ok: false, reason: "NOT_CONFIGURED" });
   });
   it("escolhe o provedor pelo tipo de ativo", () => {

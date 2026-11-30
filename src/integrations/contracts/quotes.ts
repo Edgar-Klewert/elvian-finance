@@ -1,4 +1,5 @@
 import type { Decimal } from "@/lib/money";
+import type { ProviderCredentials } from "./credentials";
 import type { QuoteKindValue } from "@/modules/investments/domain/quote-freshness";
 
 export interface AssetRef {
@@ -21,9 +22,9 @@ export interface QuoteProvider {
   id: string;
   label: string;
   /** Configurado (ex.: tem chave de API)? */
-  configured(): boolean;
+  configured(creds: ProviderCredentials): boolean;
   supports(asset: AssetRef): boolean;
-  getQuotes(assets: AssetRef[]): Promise<QuoteResult[]>;
+  getQuotes(assets: AssetRef[], creds: ProviderCredentials): Promise<QuoteResult[]>;
   /** Descrição honesta do tipo de dado e limites do plano. */
   notes: string;
 }

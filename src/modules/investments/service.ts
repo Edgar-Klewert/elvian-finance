@@ -1,4 +1,5 @@
 import type { Db } from "@/lib/db";
+import { getCredentials } from "@/modules/integrations/credentials";
 import { AppError } from "@/lib/errors";
 import {
   addMonths,
@@ -649,9 +650,10 @@ export async function setManualPrice(db: Db, userId: string, raw: unknown) {
       currency: pos.asset.currency,
     };
     const provider = quoteProviderFor(ref);
-    if (provider?.configured()) {
+    const creds = provider ? await getCredentials(db, userId) : {};
+    if (provider?.configured(creds)) {
       try {
-        const [r] = await provider.getQuotes([ref]);
+        const [r] = await provider.getQuotes([ref], creds);
         if (r?.ok) refPrice = dec(r.price, 10);
       } catch {
         /* sem preço de referência: a próxima atualização usa o preço de então */
@@ -801,13 +803,14 @@ export async function refreshQuotes(
     }
     byProvider.set(provider.id, [...(byProvider.get(provider.id) ?? []), a]);
   }
+  const creds = byProvider.size ? await getCredentials(db, userId) : {};
   for (const [id, assets] of byProvider) {
     const provider = QUOTE_PROVIDERS.find((p) => p.id === id)!;
-    if (!provider.configured()) {
+    if (!provider.configured(creds)) {
       summary.notConfigured.push(provider.label);
       continue;
     }
-    const results = await provider.getQuotes(assets);
+    const results = await provider.getQuotes(assets, creds);
     for (const r of results) {
       const a = open.get(r.assetId)!;
       if (r.ok && scaled.has(r.assetId)) {

@@ -5,6 +5,8 @@ import { D, Decimal } from "@/lib/money";
 import { logger } from "@/lib/logger";
 import { BENCHMARK_PROVIDERS } from "@/integrations/registry";
 import type { BenchmarkCode } from "@/integrations/contracts/benchmarks";
+import type { ProviderCredentials } from "@/integrations/contracts/credentials";
+import { getCredentials } from "@/modules/integrations/credentials";
 import { addDaysIso } from "@/integrations/dates";
 import { getPortfolio } from "@/modules/investments/service";
 import { dailyRateFactor, monthlyRateFactor, operationFlows, priceFactor, simulate, type FactorFn, type Flow, type Point } from "./domain/benchmark";
@@ -35,7 +37,7 @@ const inFlight = new Map<BenchmarkCode, Promise<void>>();
 const monthStart = (iso: string) => `${iso.slice(0, 7)}-01`;
 
 /** Garante a série do índice de `from` até hoje no banco, buscando só o que falta. */
-export async function ensureSeries(db: Db, code: BenchmarkCode, from: string, today = todayIso()): Promise<void> {
+export async function ensureSeries(db: Db, code: BenchmarkCode, from: string, creds: ProviderCredentials, today = todayIso()): Promise<void> {
   const running = inFlight.get(code);
   if (running) return running;
   const job = (async () => {
@@ -50,14 +52,15 @@ export async function ensureSeries(db: Db, code: BenchmarkCode, from: string, to
     if (!needEarlier && !stale) return;
     const prev = attempts.get(code);
     if (prev && Date.now() - prev.at < RETRY_MS) return;
-    if (!provider.configured()) {
-      attempts.set(code, { at: Date.now(), problem: REASON.NOT_CONFIGURED! });
+    if (!provider.configured(creds)) {
+      // Sem chave não há chamada de rede: tenta de novo na próxima página (a chave pode ter acabado de ser cadastrada).
+      attempts.set(code, { at: 0, problem: REASON.NOT_CONFIGURED! });
       return;
     }
     // O BCB aceita no máximo 10 anos por consulta.
     const tenYears = addDaysIso(today, -3650);
     const fetchFrom = needEarlier ? (want < tenYears ? tenYears : want) : addDaysIso(last!, 1);
-    const r = await provider.fetch(fetchFrom, today);
+    const r = await provider.fetch(fetchFrom, today, creds);
     if (!r.ok) {
       attempts.set(code, { at: Date.now(), problem: REASON[r.reason] ?? r.reason });
       logger.warn({ code, reason: r.reason }, "benchmark fetch failed");
@@ -75,6 +78,11 @@ export async function ensureSeries(db: Db, code: BenchmarkCode, from: string, to
   return job;
 }
 
+/** Esquece as falhas recentes (ex.: depois de cadastrar uma chave nova). */
+export function resetBenchmarkAttempts() {
+  attempts.clear();
+}
+
 export async function loadSeries(db: Db, code: BenchmarkCode, from: string): Promise<Point[]> {
   const rows = await db.benchmarkPoint.findMany({ where: { code, date: { gte: dateOnly(addDaysIso(from, -40)) } }, orderBy: { date: "asc" }, select: { date: true, value: true } });
   return rows.map((r) => ({ date: toIsoDate(r.date), value: D(r.value) }));
@@ -85,14 +93,14 @@ export function factorFor(code: BenchmarkCode, points: Point[]): FactorFn {
   return kind === "DAILY_RATE" ? dailyRateFactor(points) : kind === "MONTHLY_RATE" ? monthlyRateFactor(points) : priceFactor(points);
 }
 
-async function status(db: Db, code: BenchmarkCode): Promise<SeriesStatus> {
+async function status(db: Db, code: BenchmarkCode, creds: ProviderCredentials): Promise<SeriesStatus> {
   const p = BENCHMARK_PROVIDERS[code];
   const agg = await db.benchmarkPoint.aggregate({ where: { code }, _min: { date: true }, _max: { date: true } });
   return {
     code,
     label: p.label,
     notes: p.notes,
-    configured: p.configured(),
+    configured: p.configured(creds),
     first: agg._min.date ? toIsoDate(agg._min.date) : null,
     last: agg._max.date ? toIsoDate(agg._max.date) : null,
     problem: attempts.get(code)?.problem ?? null,
@@ -148,7 +156,8 @@ export async function compareWithBenchmarks(db: Db, userId: string, today = toda
 
   const brCodes: BenchmarkCode[] = ["CDI", "IPCA", "IBOV"];
   const ALL: BenchmarkCode[] = ["CDI", "IPCA", "IBOV", "SP500"];
-  await Promise.all(ALL.map((c) => ensureSeries(db, c, chartFrom, today)));
+  const creds = await getCredentials(db, userId);
+  await Promise.all(ALL.map((c) => ensureSeries(db, c, chartFrom, creds, today)));
   const series = Object.fromEntries(await Promise.all(ALL.map(async (c) => [c, await loadSeries(db, c, chartFrom)] as const))) as Record<BenchmarkCode, Point[]>;
   const factors = Object.fromEntries((Object.keys(series) as BenchmarkCode[]).map((c) => [c, factorFor(c, series[c])])) as Record<BenchmarkCode, FactorFn>;
 
@@ -215,6 +224,6 @@ export async function compareWithBenchmarks(db: Db, userId: string, today = toda
     return { date: d, CDI: pct("CDI"), IPCA: pct("IPCA"), IBOV: pct("IBOV"), SP500: pct("SP500") };
   });
 
-  const statuses = await Promise.all(ALL.map((c) => status(db, c)));
+  const statuses = await Promise.all(ALL.map((c) => status(db, c, creds)));
   return { national, international, chart, chartFrom, statuses };
 }

@@ -32,10 +32,10 @@ export const twelveDataProvider: QuoteProvider = {
   id: "twelvedata",
   label: "Twelve Data (exterior)",
   notes: "Stocks, ETFs, REITs e ADRs. O plano gratuito limita requisições por minuto e por dia; cotações atrasadas ou de fechamento.",
-  configured: () => !!process.env.TWELVE_DATA_API_KEY,
+  configured: (creds) => !!creds.twelvedata,
   supports: (a: AssetRef) => a.market === "INTL" && !!a.ticker && ["STOCK_INTL", "ETF_INTL", "REIT", "ADR", "OTHER_INTL"].includes(a.category),
-  async getQuotes(assets) {
-    const key = process.env.TWELVE_DATA_API_KEY;
+  async getQuotes(assets, creds) {
+    const key = creds.twelvedata;
     const out: QuoteResult[] = [];
     for (const a of assets) {
       if (!key) {

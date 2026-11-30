@@ -74,6 +74,7 @@ model User {
   netWorthSnapshots NetWorthSnapshot[]
   priceAlerts       PriceAlert[]
   allocationTargets AllocationTarget[]
+  apiCredentials    ApiCredential[]
 }
 
 model Session {
@@ -723,4 +724,18 @@ model AllocationTarget {
   updatedAt DateTime @updatedAt
 
   @@unique([userId, classKey])
+}
+
+/// Chave de API de um provedor de dados, cadastrada pelo usuário. Só o texto criptografado (AES-256-GCM) é guardado;
+/// a chave nunca volta para o navegador. Cadastrar, trocar e remover exigem a senha.
+model ApiCredential {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider  String   // brapi | twelvedata
+  secretEnc String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, provider])
 }

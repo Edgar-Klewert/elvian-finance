@@ -27,6 +27,7 @@
 - Logs (pino) com redação automática de campos de valores e credenciais.
 - Auditoria de eventos de acesso, sem valores e com IP em HMAC.
 - `robots.txt` e meta `noindex`.
+- Chaves de API (brapi, Twelve Data) cadastradas em Segurança: guardadas só criptografadas (AES-256-GCM com `ENCRYPTION_KEY`), nunca enviadas ao navegador nem exibidas (nem em parte), fora do backup JSON e dos logs. Cadastrar, trocar e remover exigem a senha da conta, com limite de 5 tentativas a cada 15 minutos; a chave é testada no provedor antes de ser salva e cada mudança (ou senha errada) entra na auditoria sem o valor. Sem chave do usuário, vale a do `.env`.
 - Exportações (CSV e backup JSON) exigem sessão, têm limite de frequência e não ficam em cache; o backup não leva senha, segredo do 2FA, códigos de recuperação nem sessões, e cada download fica na auditoria. O arquivo baixado tem seus dados financeiros: guarde fora de pastas sincronizadas públicas.
 
 ## Ainda por fazer (Etapa 6)
