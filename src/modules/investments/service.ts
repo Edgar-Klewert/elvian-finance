@@ -152,23 +152,10 @@ export async function getFxForDate(
   if (provider) {
     const r = await provider.getRate(base, date);
     if (r.ok) {
-      await db.fxRate.upsert({
-        where: {
-          base_quote_date_source: {
-            base,
-            quote: "BRL",
-            date: dateOnly(r.date),
-            source: r.source,
-          },
-        },
-        create: {
-          base,
-          quote: "BRL",
-          date: dateOnly(r.date),
-          source: r.source,
-          rate: dec(r.rate, 10),
-        },
-        update: {},
+      // Várias telas pedem o câmbio ao mesmo tempo: "ON CONFLICT DO NOTHING" evita erro de duplicidade.
+      await db.fxRate.createMany({
+        data: [{ base, quote: "BRL", date: dateOnly(r.date), source: r.source, rate: dec(r.rate, 10) }],
+        skipDuplicates: true,
       });
       return { rate: r.rate, date: r.date, source: r.source };
     }
@@ -185,8 +172,19 @@ export async function getFxForDate(
 /** Evita repetir chamadas ao provedor a cada página quando ele está fora do ar. */
 const fxFailures = new Map<string, number>();
 
+/** Consultas de câmbio em andamento: pedidos simultâneos (várias partes da mesma página) reaproveitam a mesma. */
+const fxInFlight = new Map<string, Promise<FxInfo | null>>();
+
 /** Câmbio mais recente disponível (para avaliar a carteira hoje). */
-export async function getFxNow(db: Db, base: string): Promise<FxInfo | null> {
+export function getFxNow(db: Db, base: string): Promise<FxInfo | null> {
+  const running = fxInFlight.get(base);
+  if (running) return running;
+  const p = fetchFxNow(db, base).finally(() => fxInFlight.delete(base));
+  fxInFlight.set(base, p);
+  return p;
+}
+
+async function fetchFxNow(db: Db, base: string): Promise<FxInfo | null> {
   if (base === "BRL")
     return { rate: new Decimal(1), date: todayIso(), source: "—" };
   const latest = await db.fxRate.findFirst({
