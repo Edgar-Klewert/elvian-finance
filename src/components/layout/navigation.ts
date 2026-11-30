@@ -1,6 +1,6 @@
 import {
   ArrowLeftRight, Banknote, BarChart3, PiggyBank, Building2, CalendarClock, CreditCard, Globe2, Landmark, LayoutDashboard,
-  Flag, Receipt, Scale, Settings, TrendingUp, Wallet, type LucideIcon,
+  Flag, Receipt, PieChart, LineChart, BellRing, Scale, Settings, TrendingUp, Wallet, type LucideIcon,
 } from "lucide-react";
 
 export interface NavItem {
@@ -24,6 +24,9 @@ export const NAVIGATION: NavItem[] = [
       { href: "/investimentos/internacional", label: "Internacional", icon: Globe2 },
       { href: "/investimentos/corretoras", label: "Corretoras", icon: Building2 },
       { href: "/investimentos/proventos", label: "Proventos", icon: CalendarClock },
+      { href: "/investimentos/alocacao", label: "Alocação", icon: PieChart },
+      { href: "/investimentos/comparacao", label: "Comparar com índices", icon: LineChart },
+      { href: "/investimentos/alertas", label: "Alertas de preço", icon: BellRing },
     ],
   },
   { href: "/movimentacoes", label: "Movimentações", icon: ArrowLeftRight },

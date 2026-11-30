@@ -72,6 +72,8 @@ model User {
   debtEntries     DebtEntry[]
 
   netWorthSnapshots NetWorthSnapshot[]
+  priceAlerts       PriceAlert[]
+  allocationTargets AllocationTarget[]
 }
 
 model Session {
@@ -398,6 +400,7 @@ model Asset {
 
   @@index([userId, market])
   @@index([userId, ticker])
+  priceAlerts PriceAlert[]
 }
 
 /// Posição = ativo × corretora (custódia). O mesmo ativo em duas corretoras são duas posições.
@@ -670,4 +673,54 @@ model NetWorthSnapshot {
   updatedAt   DateTime @updatedAt
 
   @@unique([userId, date])
+}
+
+/// Série pública de referência (não é do usuário): CDI e IPCA em % do período; Ibovespa e S&P 500 pelo fechamento.
+model BenchmarkPoint {
+  id        String   @id @default(cuid())
+  code      String   // CDI | IPCA | IBOV | SP500
+  date      DateTime @db.Date
+  value     Decimal  @db.Decimal(28, 10)
+  source    String
+  createdAt DateTime @default(now())
+
+  @@unique([code, date])
+  @@index([code, date])
+}
+
+enum AlertDirection {
+  ABOVE
+  BELOW
+}
+
+/// Alerta de preço: dispara quando uma cotação registrada atinge o alvo.
+model PriceAlert {
+  id             String         @id @default(cuid())
+  userId         String
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assetId        String
+  asset          Asset          @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  direction      AlertDirection
+  price          Decimal        @db.Decimal(28, 10)
+  note           String?
+  triggeredAt    DateTime?
+  triggeredPrice Decimal?       @db.Decimal(28, 10)
+  /// O aviso no Início foi dispensado.
+  dismissedAt    DateTime?
+  createdAt      DateTime       @default(now())
+
+  @@index([userId])
+  @@index([assetId])
+}
+
+/// Meta de alocação por classe de investimento (% da carteira).
+model AllocationTarget {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  classKey  String
+  targetPct Decimal  @db.Decimal(7, 4)
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, classKey])
 }

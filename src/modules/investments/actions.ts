@@ -7,6 +7,8 @@ import { AppError } from "@/lib/errors";
 import { isIsoDate } from "@/lib/dates";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import * as svc from "./service";
+import * as alerts from "./alerts";
+import * as allocation from "./allocation";
 
 const refresh = () => {
   revalidatePath("/investimentos", "layout");
@@ -29,7 +31,15 @@ export async function deleteOperationAction(id: string) {
 }
 
 export async function setManualPriceAction(input: unknown) {
-  const r = await runAction("investment.price", (userId) => svc.setManualPrice(db, userId, input), "Preço atualizado.");
+  const r = await runAction(
+    "investment.price",
+    async (userId) => {
+      const out = await svc.setManualPrice(db, userId, input);
+      await alerts.checkAlerts(db, userId);
+      return out;
+    },
+    "Preço atualizado.",
+  );
   if (r.ok) refresh();
   return r;
 }
@@ -38,7 +48,9 @@ export async function refreshQuotesAction(market: "BR" | "INTL") {
   const r = await runAction("investment.refresh", async (userId) => {
     // Limite próprio para respeitar as cotas gratuitas dos provedores
     await consumeRateLimit(db, `quotes:${userId}`, { limit: 6, windowSeconds: 10 * 60 });
-    return svc.refreshQuotes(db, userId, market === "INTL" ? "INTL" : "BR");
+    const out = await svc.refreshQuotes(db, userId, market === "INTL" ? "INTL" : "BR");
+    await alerts.checkAlerts(db, userId);
+    return out;
   });
   if (r.ok) refresh();
   return r;
@@ -75,5 +87,40 @@ export async function createBrokerAction(input: unknown) {
 export async function renameBrokerAction(id: string, input: unknown) {
   const r = await runAction("investment.broker.rename", (userId) => svc.renameBroker(db, userId, String(id), input), "Corretora renomeada.");
   if (r.ok) refresh();
+  return r;
+}
+
+const refreshAlerts = () => {
+  revalidatePath("/investimentos/alertas");
+  revalidatePath("/dashboard");
+};
+
+export async function createAlertAction(input: unknown) {
+  const r = await runAction("alert.create", async (userId) => (await alerts.createAlert(db, userId, input)).id, "Alerta criado.");
+  if (r.ok) refreshAlerts();
+  return r;
+}
+
+export async function deleteAlertAction(id: string) {
+  const r = await runAction("alert.delete", (userId) => alerts.deleteAlert(db, userId, String(id)), "Alerta excluído.");
+  if (r.ok) refreshAlerts();
+  return r;
+}
+
+export async function reactivateAlertAction(id: string) {
+  const r = await runAction("alert.reactivate", (userId) => alerts.reactivateAlert(db, userId, String(id)), "Alerta reativado.");
+  if (r.ok) refreshAlerts();
+  return r;
+}
+
+export async function dismissAlertAction(id: string) {
+  const r = await runAction("alert.dismiss", (userId) => alerts.dismissAlert(db, userId, String(id)));
+  if (r.ok) refreshAlerts();
+  return r;
+}
+
+export async function setAllocationTargetsAction(input: unknown) {
+  const r = await runAction("allocation.targets", (userId) => allocation.setTargets(db, userId, input), "Metas salvas.");
+  if (r.ok) revalidatePath("/investimentos/alocacao");
   return r;
 }

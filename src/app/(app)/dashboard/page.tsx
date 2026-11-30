@@ -22,6 +22,10 @@ import { getFxNow, getPortfolio } from "@/modules/investments/service";
 import { isTrackingOnly } from "@/modules/accounts/domain/catalog";
 import { cardAlerts, listCards } from "@/modules/cards/service";
 import { debtAlerts, debtsLiability } from "@/modules/debts/service";
+import { checkAlerts, pendingAlerts } from "@/modules/investments/alerts";
+import { DismissAlertButton } from "@/modules/investments/ui/alert-form";
+import { BellRing } from "lucide-react";
+import { formatMoney } from "@/lib/money";
 import { AlertTriangle, CalendarClock } from "lucide-react";
 import { Decimal } from "@/lib/money";
 import { formatDate } from "@/lib/dates";
@@ -82,11 +86,13 @@ export default async function DashboardPage({
     getPortfolio(db, user.id, { market: "INTL" }),
     getFxNow(db, "USD"),
   ]);
-  const [debtTotal, cards, cAlerts, dAlerts] = await Promise.all([
+  await checkAlerts(db, user.id);
+  const [debtTotal, cards, cAlerts, dAlerts, pAlerts] = await Promise.all([
     debtsLiability(db, user.id),
     listCards(db, user.id),
     cardAlerts(db, user.id),
     debtAlerts(db, user.id),
+    pendingAlerts(db, user.id),
   ]);
   const invoicesToPay = cards.reduce((a, c) => a.plus(c.toPay), new Decimal(0));
   const hasInvestments =
@@ -421,7 +427,7 @@ export default async function DashboardPage({
         </div>
       ) : null}
 
-      {view !== "internacional" && (cAlerts.length || dAlerts.length) ? (
+      {(view !== "internacional" && (cAlerts.length || dAlerts.length)) || pAlerts.length ? (
         <section
           aria-labelledby="alertas"
           className="rounded-lg border border-border bg-surface"
@@ -433,7 +439,16 @@ export default async function DashboardPage({
             Alertas
           </h2>
           <ul className="divide-y divide-border">
-            {cAlerts.map((a) => (
+            {pAlerts.map((a) => (
+              <li key={a.id} className="flex items-center gap-3 px-5 py-2 text-sm">
+                <BellRing className="size-4 shrink-0 text-brass" aria-hidden />
+                <Link href="/investimentos/alertas" className="flex-1 hover:underline">
+                  {a.asset.ticker ?? a.asset.name} {a.direction === "BELOW" ? "caiu até" : "subiu até"} {formatMoney(a.triggeredPrice!, a.asset.currency)} (alvo {formatMoney(a.price, a.asset.currency)})
+                </Link>
+                <DismissAlertButton id={a.id} />
+              </li>
+            ))}
+            {view === "internacional" ? null : cAlerts.map((a) => (
               <li key={`${a.cardId}-${a.month}`}>
                 <Link
                   href={`/cartoes/${a.cardId}?fatura=${a.month}`}
@@ -460,7 +475,7 @@ export default async function DashboardPage({
                 </Link>
               </li>
             ))}
-            {dAlerts.map((a) => (
+            {view === "internacional" ? null : dAlerts.map((a) => (
               <li key={a.id}>
                 <Link
                   href={`/dividas/${a.id}`}
